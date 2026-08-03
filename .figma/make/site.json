@@ -1,0 +1,10 @@
+{
+  "description": "Explore a modern e-commerce platform for eco-conscious tea lovers, featuring premium green tea products, easy navigation, and convenient nationwide shipping.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

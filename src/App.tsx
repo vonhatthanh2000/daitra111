@@ -1,0 +1,96 @@
+import { useState, createContext, useContext } from 'react';
+import type { CartItem, Page, Product } from './types';
+import { Navbar } from './components/Navbar';
+import { CartSidebar } from './components/CartSidebar';
+import { ContactBubble } from './components/ContactBubble';
+import { HomePage } from './pages/HomePage';
+import { AboutPage } from './pages/AboutPage';
+import { ContactPage } from './pages/ContactPage';
+import { CartPage } from './pages/CartPage';
+import { ProductDetailPage } from './pages/ProductDetailPage';
+
+interface AppContextValue {
+  currentPage: Page;
+  navigate: (page: Page, product?: Product) => void;
+  cart: CartItem[];
+  addToCart: (product: Product, qty?: number) => void;
+  removeFromCart: (productId: string) => void;
+  updateQty: (productId: string, qty: number) => void;
+  cartOpen: boolean;
+  setCartOpen: (open: boolean) => void;
+  selectedProduct: Product | null;
+  cartCount: number;
+  cartTotal: number;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be inside AppProvider');
+  return ctx;
+}
+
+export default function App() {
+  const [currentPage, setCurrentPage] = useState<Page>('home');
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  const navigate = (page: Page, product?: Product) => {
+    if (page === 'product' && product) setSelectedProduct(product);
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const addToCart = (product: Product, qty = 1) => {
+    setCart(prev => {
+      const existing = prev.find(i => i.product.id === product.id);
+      if (existing) {
+        return prev.map(i =>
+          i.product.id === product.id ? { ...i, quantity: i.quantity + qty } : i
+        );
+      }
+      return [...prev, { product, quantity: qty }];
+    });
+    setCartOpen(true);
+  };
+
+  const removeFromCart = (productId: string) => {
+    setCart(prev => prev.filter(i => i.product.id !== productId));
+  };
+
+  const updateQty = (productId: string, qty: number) => {
+    if (qty <= 0) return removeFromCart(productId);
+    setCart(prev =>
+      prev.map(i => i.product.id === productId ? { ...i, quantity: qty } : i)
+    );
+  };
+
+  const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
+  const cartTotal = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
+
+  const value: AppContextValue = {
+    currentPage, navigate, cart, addToCart, removeFromCart,
+    updateQty, cartOpen, setCartOpen, selectedProduct, cartCount, cartTotal,
+  };
+
+  return (
+    <AppContext.Provider value={value}>
+      <div className="min-h-screen" style={{ background: 'var(--background)' }}>
+        <Navbar />
+        <main>
+          {currentPage === 'home' && <HomePage />}
+          {currentPage === 'about' && <AboutPage />}
+          {currentPage === 'contact' && <ContactPage />}
+          {currentPage === 'cart' && <CartPage />}
+          {currentPage === 'product' && selectedProduct && (
+            <ProductDetailPage product={selectedProduct} />
+          )}
+        </main>
+        <CartSidebar />
+        <ContactBubble />
+      </div>
+    </AppContext.Provider>
+  );
+}
