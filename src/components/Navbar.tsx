@@ -1,5 +1,6 @@
 import { useApp } from "../App";
 import type { Page } from "../types";
+import logo from "../public/logo.png";
 
 export function Navbar() {
   const { navigate, currentPage, cartCount, setCartOpen, cartOpen } = useApp();
@@ -23,18 +24,18 @@ export function Navbar() {
         <button
           onClick={() => navigate("home")}
           className="flex items-center gap-2.5 group"
+          aria-label="Về trang chủ Đại Tín 111"
         >
+          <img
+            src={logo}
+            alt="Đại Tín 111"
+            className="h-10 w-10 object-contain"
+          />
           <span
-            className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold"
-            style={{ background: "var(--primary)", color: "#fff" }}
-          >
-            葉
-          </span>
-          <span
-            className="text-xl tracking-tight"
+            className="text-base tracking-tight"
             style={{
               fontFamily: "'Noto Serif', serif",
-              color: "var(--foreground)",
+              color: "var(--primary)",
             }}
           >
             Đại Tín 111

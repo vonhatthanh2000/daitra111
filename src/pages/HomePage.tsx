@@ -73,10 +73,10 @@ export function HomePage() {
               color: "var(--foreground)",
             }}
           >
-            Lá trà thuần khiết,
+            Đại Tín 111
             <br />
             <em className="not-italic" style={{ color: "var(--primary)" }}>
-              tâm huyết thật lành.
+              Trọn vị tình hoa - vẹn niềm tin
             </em>
           </h1>
 
@@ -84,9 +84,10 @@ export function HomePage() {
             className="mb-5 max-w-md text-sm leading-relaxed md:mb-8 md:text-base"
             style={{ color: "var(--muted-foreground)" }}
           >
-            Chúng tôi chọn trà nghi lễ và trà dùng hằng ngày trực tiếp từ các
-            nông trại nhỏ tại Nhật Bản và Trung Quốc — không hương liệu nhân
-            tạo, không điều dư thừa. Chỉ có trà xanh ở chất lượng tuyệt hảo.
+            Đại Tín 111 được xây dựng trên nền tảng của một gia đình có ba thế
+            hệ gắn bó với nghề trà Thái Nguyên. Từ ông bà, đến ba mẹ và nay là
+            thế hệ con cháu, nghề trà không chỉ là kế sinh nhai mà còn là niềm
+            tự hào và truyền thống được gìn giữ qua nhiều năm.
           </p>
 
           <div className="flex flex-wrap gap-2 md:gap-3">

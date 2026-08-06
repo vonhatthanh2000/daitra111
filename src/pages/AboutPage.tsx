@@ -129,33 +129,33 @@ export function AboutPage() {
           {[
             {
               icon: "🌱",
-              title: "Tuyển chọn trực tiếp",
-              body: "Chúng tôi đến thăm mọi nông trại hợp tác. Không qua trung gian, không phỏng đoán. Khi bạn mua trà, một phần công bằng sẽ đến trực tiếp với người trồng.",
+              title: "Chọn trà từ vùng nguyên liệu",
+              body: "Chúng tôi ưu tiên hợp tác trực tiếp với những vùng trồng trà uy tín để mang đến những búp trà tươi, sạch và giữ trọn hương vị tự nhiên.",
             },
             {
-              icon: "🔬",
-              title: "Minh bạch chân thành",
-              body: "Mỗi sản phẩm đều nêu rõ ngày thu hoạch, vùng trồng và phương pháp chế biến. Không tô vẽ tiếp thị — chỉ những điều bạn cần biết.",
-            },
-            {
-              icon: "♻️",
-              title: "Bao bì ít tác động",
-              body: "Túi trà có thể ủ phân tại nhà, bao bì giao hàng tái chế và mực in có nguồn gốc thực vật. Chúng tôi luôn nỗ lực để làm tốt hơn.",
+              icon: "🔍",
+              title: "Rõ nguồn gốc",
+              body: "Mỗi sản phẩm đều có thông tin về vùng trồng, thời điểm thu hoạch và cách chế biến. Bạn biết rõ mình đang thưởng thức loại trà nào.",
             },
             {
               icon: "🍃",
-              title: "Thu hoạch theo mùa",
-              body: "Trà xanh thay đổi theo mùa. Chúng tôi cập nhật sản phẩm sau mỗi vụ để bạn luôn được thưởng thức những lá trà tươi mới nhất.",
+              title: "Giữ trọn hương vị tự nhiên",
+              body: "Chúng tôi ưu tiên những sản phẩm ít can thiệp, hạn chế hương liệu và phụ gia để giữ được hương thơm và vị trà nguyên bản.",
+            },
+            {
+              icon: "🌿",
+              title: "Trà theo từng mùa",
+              body: "Mỗi mùa cho ra hương vị khác nhau. Chúng tôi luôn cập nhật những lứa trà mới để bạn thưởng thức đúng hương vị của từng vụ.",
             },
             {
               icon: "🤝",
-              title: "Vì cộng đồng",
-              body: "5% mỗi đơn hàng dành cho các sáng kiến trồng cây. Mỗi tách trà, thêm một mầm xanh.",
+              title: "Kinh doanh bằng sự tử tế",
+              body: "Chúng tôi mong muốn xây dựng mối quan hệ lâu dài với người trồng trà, đối tác và khách hàng bằng sự chân thành và uy tín.",
             },
             {
               icon: "💚",
-              title: "Chất lượng vừa túi tiền",
-              body: "Trà xanh xuất sắc không nhất thiết phải quá đắt. Mô hình trực tiếp giúp chúng tôi mang trà hạng nghi lễ đến với mức giá hợp lý.",
+              title: "Ngon với mức giá hợp lý",
+              body: "Một tách trà ngon không cần phải quá đắt. Chúng tôi tối ưu chi phí để nhiều người có thể thưởng thức trà chất lượng mỗi ngày.",
             },
           ].map(({ icon, title, body }) => (
             <div
