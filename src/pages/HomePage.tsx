@@ -26,19 +26,24 @@ export function HomePage() {
   return (
     <div>
       {/* ── Hero ─────────────────────────────────────────── */}
-      <section
-        className="relative overflow-hidden"
-        style={{
-          minHeight: "88vh",
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-        }}
-      >
+      <section className="relative grid h-[calc(100svh-4rem)] grid-cols-1 grid-rows-[34%_66%] overflow-hidden md:grid-cols-[1.15fr_0.85fr] md:grid-rows-1">
         {/* Left — text */}
         <div
-          className="relative flex flex-col justify-center px-10 lg:px-20 py-20 leaf-pattern"
+          className="relative order-2 flex flex-col justify-center px-6 py-6 leaf-pattern md:order-1 md:px-10 md:py-12 lg:px-20 lg:py-16"
           style={{ background: "var(--background)", zIndex: 1 }}
         >
+          {/* <button
+            onClick={() => {
+              document
+                .getElementById("browse")
+                ?.scrollIntoView({ behavior: "smooth" });
+            }}
+            className="absolute top-6 right-10 lg:right-20 w-44 h-14 rounded-2xl text-base font-semibold text-white shadow-lg transition-all hover:opacity-90 hover:-translate-y-0.5 active:scale-95"
+            style={{ background: "var(--primary)" }}
+          >
+            Sản phẩm
+          </button> */}
+
           {/* Decorative leaf */}
           <div
             className="absolute top-12 right-0 w-32 h-32 rounded-full opacity-30 pointer-events-none"
@@ -50,7 +55,7 @@ export function HomePage() {
           />
 
           <span
-            className="inline-block text-xs font-semibold uppercase tracking-widest mb-4 px-3 py-1.5 rounded-full self-start"
+            className="inline-block self-start mb-3 rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest md:mb-4 md:text-xs"
             style={{
               background: "var(--secondary)",
               color: "var(--primary)",
@@ -61,10 +66,10 @@ export function HomePage() {
           </span>
 
           <h1
-            className="leading-[1.1] mb-6"
+            className="mb-4 leading-[1.1] md:mb-6"
             style={{
               fontFamily: "'Noto Serif', serif",
-              fontSize: "clamp(2.6rem, 4.5vw, 4.2rem)",
+              fontSize: "clamp(1.9rem, 4.5vw, 4.2rem)",
               color: "var(--foreground)",
             }}
           >
@@ -76,7 +81,7 @@ export function HomePage() {
           </h1>
 
           <p
-            className="text-base leading-relaxed mb-8 max-w-md"
+            className="mb-5 max-w-md text-sm leading-relaxed md:mb-8 md:text-base"
             style={{ color: "var(--muted-foreground)" }}
           >
             Chúng tôi chọn trà nghi lễ và trà dùng hằng ngày trực tiếp từ các
@@ -84,20 +89,20 @@ export function HomePage() {
             tạo, không điều dư thừa. Chỉ có trà xanh ở chất lượng tuyệt hảo.
           </p>
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2 md:gap-3">
             <button
               onClick={() => {
                 const el = document.getElementById("browse");
                 el?.scrollIntoView({ behavior: "smooth" });
               }}
-              className="px-7 py-3.5 rounded-full font-medium text-sm transition-all hover:opacity-90 active:scale-95"
+              className="rounded-full px-5 py-2.5 text-sm font-medium transition-all hover:opacity-90 active:scale-95 md:px-7 md:py-3.5"
               style={{ background: "var(--primary)", color: "#fff" }}
             >
               Khám phá các loại trà
             </button>
             <button
               onClick={() => navigate("about")}
-              className="px-7 py-3.5 rounded-full font-medium text-sm border transition-all hover:opacity-80"
+              className="rounded-full border px-5 py-2.5 text-sm font-medium transition-all hover:opacity-80 md:px-7 md:py-3.5"
               style={{
                 border: "1.5px solid var(--primary)",
                 color: "var(--primary)",
@@ -111,7 +116,7 @@ export function HomePage() {
 
         {/* Right — hero image */}
         <div
-          className="relative hidden md:block"
+          className="relative order-1 block md:order-2"
           style={{ background: "var(--secondary)" }}
         >
           <img
@@ -143,12 +148,12 @@ export function HomePage() {
       {/* ── Trust bar ────────────────────────────────────── */}
       <section className="py-5" style={{ background: "var(--primary)" }}>
         <div className="max-w-5xl mx-auto px-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
               {
                 icon: "🚚",
                 title: "Miễn phí giao hàng toàn quốc",
-                body: "Cho đơn hàng từ $40",
+                body: "Cho đơn hàng từ 1.000.000 ₫",
               },
               {
                 icon: "🌿",
@@ -179,7 +184,7 @@ export function HomePage() {
                 </div>
               </div>
             ))}
-          </div>
+          </div> */}
         </div>
       </section>
 
@@ -431,7 +436,7 @@ export function HomePage() {
                   className="text-white text-lg"
                   style={{ fontFamily: "'Noto Serif', serif" }}
                 >
-                  Hakobu Tea
+                  Dai Tin 111
                 </span>
               </div>
               <p className="text-sm leading-relaxed max-w-xs">
@@ -445,7 +450,7 @@ export function HomePage() {
                 links: ["Bột Matcha", "Trà lá", "Trà phối", "Hộp quà"],
               },
               {
-                heading: "Về Hakobu",
+                heading: "Về Dai Tin 111",
                 links: [
                   "Về chúng tôi",
                   "Phát triển bền vững",
@@ -474,7 +479,7 @@ export function HomePage() {
             className="flex flex-col md:flex-row items-center justify-between pt-6 text-xs gap-2"
             style={{ borderTop: "1px solid rgba(255,255,255,0.1)" }}
           >
-            <p>© 2024 Hakobu Tea. Bảo lưu mọi quyền.</p>
+            <p>© 2024 Dai Tin 111. Bảo lưu mọi quyền.</p>
             <p>Được làm bằng 🍵 và sự tận tâm.</p>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../App';
+import { formatVnd } from '../currency';
 import type { Product } from '../types';
 
 interface ProductCardProps {
@@ -86,11 +87,11 @@ export function ProductCard({ product }: ProductCardProps) {
         <div className="flex items-center justify-between mt-auto pt-2">
           <div>
             <span className="text-base font-bold" style={{ color: 'var(--primary)' }}>
-              ${product.price.toFixed(2)}
+              {formatVnd(product.price)}
             </span>
             {product.originalPrice && (
               <span className="text-xs line-through ml-1.5" style={{ color: 'var(--muted-foreground)' }}>
-                ${product.originalPrice.toFixed(2)}
+                {formatVnd(product.originalPrice)}
               </span>
             )}
             <span className="text-xs ml-1" style={{ color: 'var(--muted-foreground)' }}>
