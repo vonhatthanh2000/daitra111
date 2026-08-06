@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useApp } from "../App";
-import { products } from "../data/products";
 import { ProductCard } from "../components/ProductCard";
 import type { Category } from "../types";
 
@@ -12,7 +11,7 @@ const categories: Category[] = [
 ] as Category[];
 
 export function HomePage() {
-  const { navigate } = useApp();
+  const { navigate, products } = useApp();
   const [activeCategory, setActiveCategory] = useState<Category>(
     "Tất cả" as Category,
   );
@@ -73,10 +72,10 @@ export function HomePage() {
               color: "var(--foreground)",
             }}
           >
-            Đại Tín 111
+            Trọn vị tinh hoa
             <br />
             <em className="not-italic" style={{ color: "var(--primary)" }}>
-              Trọn vị tình hoa - vẹn niềm tin
+              Vẹn niềm tin
             </em>
           </h1>
 

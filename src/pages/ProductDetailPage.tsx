@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useApp } from "../App";
-import { products } from "../data/products";
 import { ProductCard } from "../components/ProductCard";
 import { formatVnd } from "../currency";
 import type { Product } from "../types";
@@ -10,7 +9,7 @@ interface ProductDetailPageProps {
 }
 
 export function ProductDetailPage({ product }: ProductDetailPageProps) {
-  const { navigate, addToCart } = useApp();
+  const { navigate, addToCart, products } = useApp();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
 

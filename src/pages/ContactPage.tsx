@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { addStoredQuestion } from "../adminStorage";
 
 export function ContactPage() {
   const [form, setForm] = useState({
@@ -12,6 +13,13 @@ export function ContactPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    addStoredQuestion({
+      id: `question-${Date.now()}`,
+      ...form,
+      status: "Chưa trả lời",
+      adminReply: "",
+      createdAt: new Date().toISOString(),
+    });
     setSent(true);
     setForm({ name: "", email: "", phone: "", subject: "", message: "" });
   };

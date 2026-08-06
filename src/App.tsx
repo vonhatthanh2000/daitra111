@@ -1,5 +1,6 @@
 import { useState, createContext, useContext } from 'react';
 import type { CartItem, Page, Product } from './types';
+import { getStoredProducts, saveStoredProducts } from './adminStorage';
 import { Navbar } from './components/Navbar';
 import { CartSidebar } from './components/CartSidebar';
 import { ContactBubble } from './components/ContactBubble';
@@ -8,6 +9,7 @@ import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { CartPage } from './pages/CartPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
+import { AdminPage } from './pages/AdminPage';
 
 interface AppContextValue {
   currentPage: Page;
@@ -21,6 +23,8 @@ interface AppContextValue {
   selectedProduct: Product | null;
   cartCount: number;
   cartTotal: number;
+  products: Product[];
+  saveProducts: (products: Product[]) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -36,6 +40,12 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [products, setProducts] = useState<Product[]>(getStoredProducts);
+
+  const saveProducts = (nextProducts: Product[]) => {
+    setProducts(nextProducts);
+    saveStoredProducts(nextProducts);
+  };
 
   const navigate = (page: Page, product?: Product) => {
     if (page === 'product' && product) setSelectedProduct(product);
@@ -73,24 +83,31 @@ export default function App() {
   const value: AppContextValue = {
     currentPage, navigate, cart, addToCart, removeFromCart,
     updateQty, cartOpen, setCartOpen, selectedProduct, cartCount, cartTotal,
+    products, saveProducts,
   };
+
+  const isAdminPage = window.location.pathname === '/admin-page';
 
   return (
     <AppContext.Provider value={value}>
-      <div className="min-h-screen" style={{ background: 'var(--background)' }}>
-        <Navbar />
-        <main>
-          {currentPage === 'home' && <HomePage />}
-          {currentPage === 'about' && <AboutPage />}
-          {currentPage === 'contact' && <ContactPage />}
-          {currentPage === 'cart' && <CartPage />}
-          {currentPage === 'product' && selectedProduct && (
-            <ProductDetailPage product={selectedProduct} />
-          )}
-        </main>
-        <CartSidebar />
-        <ContactBubble />
-      </div>
+      {isAdminPage ? (
+        <AdminPage />
+      ) : (
+        <div className="min-h-screen" style={{ background: 'var(--background)' }}>
+          <Navbar />
+          <main>
+            {currentPage === 'home' && <HomePage />}
+            {currentPage === 'about' && <AboutPage />}
+            {currentPage === 'contact' && <ContactPage />}
+            {currentPage === 'cart' && <CartPage />}
+            {currentPage === 'product' && selectedProduct && (
+              <ProductDetailPage product={selectedProduct} />
+            )}
+          </main>
+          <CartSidebar />
+          <ContactBubble />
+        </div>
+      )}
     </AppContext.Provider>
   );
 }

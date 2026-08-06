@@ -22,4 +22,33 @@ export interface CartItem {
   quantity: number;
 }
 
+export type OrderStatus = "Mới" | "Đang xử lý" | "Đang giao" | "Hoàn tất" | "Đã hủy";
+
+export interface AdminOrder {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  email: string;
+  phone: string;
+  address: string;
+  productSummary: string;
+  total: number;
+  status: OrderStatus;
+  createdAt: string;
+}
+
+export type QuestionStatus = "Chưa trả lời" | "Đã trả lời";
+
+export interface UserQuestion {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+  status: QuestionStatus;
+  adminReply: string;
+  createdAt: string;
+}
+
 export type Page = 'home' | 'about' | 'contact' | 'cart' | 'product';
