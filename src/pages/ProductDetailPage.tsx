@@ -229,8 +229,7 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
             <div className="flex flex-wrap gap-3 pt-1">
               {[
                 "🚚 Miễn phí giao hàng cho đơn từ 1.000.000 ₫",
-                "🔒 Thanh toán bảo mật",
-                "🌿 Nguồn trà bền vững",
+                "🌿 Nguồn trà rõ ràng, minh bạch",
               ].map((t) => (
                 <span
                   key={t}

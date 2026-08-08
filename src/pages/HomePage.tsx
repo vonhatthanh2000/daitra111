@@ -421,24 +421,15 @@ export function HomePage() {
             <div className="md:col-span-2">
               <div className="flex items-center gap-2.5 mb-3">
                 <span
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold"
-                  style={{
-                    background: "var(--accent)",
-                    color: "var(--foreground)",
-                  }}
-                >
-                  葉
-                </span>
-                <span
                   className="text-white text-lg"
                   style={{ fontFamily: "'Noto Serif', serif" }}
                 >
-                  Dai Tin 111
+                  Đại Tín 111
                 </span>
               </div>
               <p className="text-sm leading-relaxed max-w-xs">
-                Mang những lá trà xanh tinh tuyển từ Nhật Bản đến tách trà của
-                bạn — trực tiếp, chân thành, bền vững.
+                Đại Tín 111 được xây dựng trên nền tảng của một gia đình có ba
+                thế hệ gắn bó với nghề trà Thái Nguyên.
               </p>
             </div>
             {[
@@ -476,7 +467,6 @@ export function HomePage() {
             className="flex flex-col md:flex-row items-center justify-between pt-6 text-xs gap-2"
             style={{ borderTop: "1px solid rgba(255,255,255,0.1)" }}
           >
-            <p>© 2024 Dai Tin 111. Bảo lưu mọi quyền.</p>
             <p>Được làm bằng 🍵 và sự tận tâm.</p>
           </div>
         </div>

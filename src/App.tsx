@@ -1,4 +1,4 @@
-import { useState, createContext, useContext } from 'react';
+import { useState, useEffect, createContext, useContext } from 'react';
 import type { CartItem, Page, Product } from './types';
 import { getStoredProducts, saveStoredProducts } from './adminStorage';
 import { Navbar } from './components/Navbar';
@@ -18,6 +18,7 @@ interface AppContextValue {
   addToCart: (product: Product, qty?: number) => void;
   removeFromCart: (productId: string) => void;
   updateQty: (productId: string, qty: number) => void;
+  clearCart: () => void;
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   selectedProduct: Product | null;
@@ -28,6 +29,18 @@ interface AppContextValue {
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+const CART_STORAGE_KEY = 'dai-tin-cart';
+
+function getStoredCart(): CartItem[] {
+  if (typeof window === 'undefined') return [];
+
+  try {
+    const stored = window.localStorage.getItem(CART_STORAGE_KEY);
+    return stored ? (JSON.parse(stored) as CartItem[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function useApp() {
   const ctx = useContext(AppContext);
@@ -38,7 +51,7 @@ export function useApp() {
 export default function App() {
   const [currentPage, setCurrentPage] = useState<Page>('home');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(getStoredCart);
   const [cartOpen, setCartOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>(getStoredProducts);
 
@@ -63,7 +76,6 @@ export default function App() {
       }
       return [...prev, { product, quantity: qty }];
     });
-    setCartOpen(true);
   };
 
   const removeFromCart = (productId: string) => {
@@ -77,12 +89,18 @@ export default function App() {
     );
   };
 
+  const clearCart = () => setCart([]);
+
+  useEffect(() => {
+    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+  }, [cart]);
+
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
   const cartTotal = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   const value: AppContextValue = {
     currentPage, navigate, cart, addToCart, removeFromCart,
-    updateQty, cartOpen, setCartOpen, selectedProduct, cartCount, cartTotal,
+    updateQty, clearCart, cartOpen, setCartOpen, selectedProduct, cartCount, cartTotal,
     products, saveProducts,
   };
 

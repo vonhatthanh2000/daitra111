@@ -1,15 +1,60 @@
+import { useState, type FormEvent } from "react";
 import { useApp } from "../App";
+import { addStoredOrder } from "../adminStorage";
 import { formatVnd } from "../currency";
+import type { AdminOrder } from "../types";
 
 export function CartPage() {
-  const { cart, removeFromCart, updateQty, cartTotal, navigate } = useApp();
+  const { cart, removeFromCart, updateQty, clearCart, cartTotal, navigate } =
+    useApp();
+  const [customerInfo, setCustomerInfo] = useState({
+    name: "",
+    address: "",
+    phone: "",
+  });
+  const [submittedOrderNumber, setSubmittedOrderNumber] = useState<
+    string | null
+  >(null);
 
   const freeShippingThreshold = 1000000;
   const shipping = cartTotal >= freeShippingThreshold ? 0 : 147500;
   const total = cartTotal + shipping;
 
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+
+    const orderNumber = `DT-${Date.now().toString().slice(-8)}`;
+    const order: AdminOrder = {
+      id: `customer-order-${Date.now()}`,
+      orderNumber,
+      customerName: customerInfo.name.trim(),
+      email: "",
+      phone: customerInfo.phone.trim(),
+      address: customerInfo.address.trim(),
+      productSummary: cart
+        .map(({ product, quantity }) => `${product.name} × ${quantity}`)
+        .join(", "),
+      items: cart.map(({ product, quantity }) => ({
+        productId: product.id,
+        productName: product.name,
+        quantity,
+        unitPrice: product.price,
+      })),
+      subtotal: cartTotal,
+      shipping,
+      total,
+      status: "Mới",
+      paymentStatus: "Chưa thanh toán",
+      createdAt: new Date().toISOString(),
+    };
+
+    addStoredOrder(order);
+    clearCart();
+    setSubmittedOrderNumber(orderNumber);
+  };
+
   return (
-    <div className="max-w-6xl mx-auto px-6 py-16">
+    <div className="mx-auto max-w-7xl px-6 py-16">
       <h1
         className="text-4xl mb-2"
         style={{ fontFamily: "'Noto Serif', serif" }}
@@ -17,12 +62,42 @@ export function CartPage() {
         Giỏ hàng của bạn
       </h1>
       <p className="text-sm mb-10" style={{ color: "var(--muted-foreground)" }}>
-        {cart.length === 0
-          ? "Chưa có sản phẩm nào."
-          : `${cart.reduce((s, i) => s + i.quantity, 0)} sản phẩm`}
+        {submittedOrderNumber
+          ? `Mã đơn hàng: ${submittedOrderNumber}`
+          : cart.length === 0
+            ? "Chưa có sản phẩm nào."
+            : `${cart.reduce((s, i) => s + i.quantity, 0)} sản phẩm`}
       </p>
 
-      {cart.length === 0 ? (
+      {submittedOrderNumber ? (
+        <div className="flex flex-col items-center justify-center rounded-3xl py-24 text-center">
+          <div
+            className="flex h-20 w-20 items-center justify-center rounded-full text-4xl"
+            style={{ background: "var(--secondary)" }}
+          >
+            ✓
+          </div>
+          <h2
+            className="mt-6 text-2xl"
+            style={{ fontFamily: "'Noto Serif', serif" }}
+          >
+            Đặt hàng thành công!
+          </h2>
+          <p
+            className="mt-2 text-sm"
+            style={{ color: "var(--muted-foreground)" }}
+          >
+            Đại Tín 111 đã nhận được đơn hàng của bạn và sẽ liên hệ để xác nhận.
+          </p>
+          <button
+            onClick={() => navigate("home")}
+            className="mt-7 rounded-full px-7 py-3.5 text-sm font-medium transition-all hover:opacity-90"
+            style={{ background: "var(--primary)", color: "#fff" }}
+          >
+            Tiếp tục mua sắm
+          </button>
+        </div>
+      ) : cart.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 gap-5">
           <div
             className="w-20 h-20 rounded-full flex items-center justify-center text-4xl"
@@ -171,83 +246,165 @@ export function CartPage() {
                 border: "1px solid var(--border)",
               }}
             >
-              <h2
-                className="text-xl mb-6"
-                style={{ fontFamily: "'Noto Serif', serif" }}
-              >
-                Tóm tắt đơn hàng
-              </h2>
-
-              <div className="space-y-3 mb-5">
-                <div className="flex justify-between text-sm">
-                  <span style={{ color: "var(--muted-foreground)" }}>
-                    Tạm tính
-                  </span>
-                  <span className="font-medium">{formatVnd(cartTotal)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span style={{ color: "var(--muted-foreground)" }}>
-                    Phí vận chuyển
-                  </span>
-                  <span
-                    className="font-medium"
-                    style={{
-                      color: shipping === 0 ? "var(--primary)" : "inherit",
-                    }}
+              <form onSubmit={handleSubmit}>
+                <div className="mb-7">
+                  <h2
+                    className="text-xl mb-5"
+                    style={{ fontFamily: "'Noto Serif', serif" }}
                   >
-                    {shipping === 0 ? "Miễn phí 🎉" : formatVnd(shipping)}
-                  </span>
+                    Thông tin nhận hàng
+                  </h2>
+                  <div className="space-y-4">
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs font-semibold">
+                        Họ và tên
+                      </span>
+                      <input
+                        required
+                        type="text"
+                        value={customerInfo.name}
+                        onChange={(e) =>
+                          setCustomerInfo((info) => ({
+                            ...info,
+                            name: e.target.value,
+                          }))
+                        }
+                        placeholder="Nguyễn Văn A"
+                        className="w-full rounded-xl border px-3.5 py-3 text-sm outline-none transition-colors focus:border-[var(--primary)]"
+                        style={{
+                          background: "var(--background)",
+                          borderColor: "var(--border)",
+                          color: "var(--foreground)",
+                        }}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs font-semibold">
+                        Số điện thoại
+                      </span>
+                      <input
+                        required
+                        type="tel"
+                        value={customerInfo.phone}
+                        onChange={(e) =>
+                          setCustomerInfo((info) => ({
+                            ...info,
+                            phone: e.target.value,
+                          }))
+                        }
+                        placeholder="0909 270 987"
+                        className="w-full rounded-xl border px-3.5 py-3 text-sm outline-none transition-colors focus:border-[var(--primary)]"
+                        style={{
+                          background: "var(--background)",
+                          borderColor: "var(--border)",
+                          color: "var(--foreground)",
+                        }}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs font-semibold">
+                        Địa chỉ nhận hàng
+                      </span>
+                      <textarea
+                        required
+                        rows={3}
+                        value={customerInfo.address}
+                        onChange={(e) =>
+                          setCustomerInfo((info) => ({
+                            ...info,
+                            address: e.target.value,
+                          }))
+                        }
+                        placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"
+                        className="w-full resize-none rounded-xl border px-3.5 py-3 text-sm outline-none transition-colors focus:border-[var(--primary)]"
+                        style={{
+                          background: "var(--background)",
+                          borderColor: "var(--border)",
+                          color: "var(--foreground)",
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
-                {shipping > 0 && (
-                  <p
-                    className="text-xs"
-                    style={{ color: "var(--muted-foreground)" }}
-                  >
-                    Thêm {formatVnd(freeShippingThreshold - cartTotal)} để được
-                    miễn phí giao hàng
-                  </p>
-                )}
-              </div>
 
-              <div
-                className="flex justify-between py-4 mb-5"
-                style={{
-                  borderTop: "1px solid var(--border)",
-                  borderBottom: "1px solid var(--border)",
-                }}
-              >
-                <span className="font-semibold">Tổng cộng</span>
-                <span
-                  className="font-bold text-lg"
-                  style={{ color: "var(--primary)" }}
+                <h2
+                  className="text-xl mb-6"
+                  style={{ fontFamily: "'Noto Serif', serif" }}
                 >
-                  {formatVnd(total)}
-                </span>
-              </div>
+                  Tóm tắt đơn hàng
+                </h2>
 
-              <button
-                className="w-full py-4 rounded-full font-medium text-sm transition-all hover:opacity-90 active:scale-98 mb-3"
-                style={{ background: "var(--primary)", color: "#fff" }}
-              >
-                Tiến hành thanh toán
-              </button>
+                <div className="space-y-3 mb-5">
+                  <div className="flex justify-between text-sm">
+                    <span style={{ color: "var(--muted-foreground)" }}>
+                      Tạm tính
+                    </span>
+                    <span className="font-medium">{formatVnd(cartTotal)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span style={{ color: "var(--muted-foreground)" }}>
+                      Phí vận chuyển
+                    </span>
+                    <span
+                      className="font-medium"
+                      style={{
+                        color: shipping === 0 ? "var(--primary)" : "inherit",
+                      }}
+                    >
+                      {shipping === 0 ? "Miễn phí 🎉" : formatVnd(shipping)}
+                    </span>
+                  </div>
+                  {shipping > 0 && (
+                    <p
+                      className="text-xs"
+                      style={{ color: "var(--muted-foreground)" }}
+                    >
+                      Thêm {formatVnd(freeShippingThreshold - cartTotal)} để
+                      được miễn phí giao hàng
+                    </p>
+                  )}
+                </div>
 
-              {/* Trust */}
-              <div className="flex flex-col gap-2 mt-4">
-                {[
-                  "🔒 Thanh toán bảo mật",
-                  "🚚 Đổi trả miễn phí trong 14 ngày",
-                  "🌿 Nguồn trà bền vững",
-                ].map((t) => (
-                  <p
-                    key={t}
-                    className="text-xs"
-                    style={{ color: "var(--muted-foreground)" }}
+                <div
+                  className="flex justify-between py-4 mb-5"
+                  style={{
+                    borderTop: "1px solid var(--border)",
+                    borderBottom: "1px solid var(--border)",
+                  }}
+                >
+                  <span className="font-semibold">Tổng cộng</span>
+                  <span
+                    className="font-bold text-lg"
+                    style={{ color: "var(--primary)" }}
                   >
-                    {t}
-                  </p>
-                ))}
-              </div>
+                    {formatVnd(total)}
+                  </span>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full py-4 rounded-full font-medium text-sm transition-all hover:opacity-90 active:scale-98 mb-3"
+                  style={{ background: "var(--primary)", color: "#fff" }}
+                >
+                  Đặt hàng
+                </button>
+
+                {/* Trust */}
+                <div className="flex flex-col gap-2 mt-4">
+                  {[
+                    "🚚 Miễn phí giao hàng cho đơn từ 1.000.000 ₫",
+                    "🌿 Nguồn trà rõ ràng, minh bạch",
+                  ].map((t) => (
+                    <p
+                      key={t}
+                      className="text-xs"
+                      style={{ color: "var(--muted-foreground)" }}
+                    >
+                      {t}
+                    </p>
+                  ))}
+                </div>
+              </form>
             </div>
           </div>
         </div>

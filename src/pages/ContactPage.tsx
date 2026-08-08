@@ -206,7 +206,7 @@ export function ContactPage() {
                     <option value="">Chọn một chủ đề…</option>
                     <option value="order">Hỏi về đơn hàng</option>
                     <option value="product">Câu hỏi về sản phẩm</option>
-                    <option value="wholesale">Bán sỉ / đại lý</option>
+                    <option value="ban-si-dai-ly">Bán sỉ / đại lý</option>
                     <option value="other">Khác</option>
                   </select>
                 </div>
@@ -287,6 +287,79 @@ export function ContactPage() {
               ))}
             </div>
 
+            <div
+              className="hidden"
+              style={{
+                background: "var(--secondary)",
+                border: "1px solid var(--border)",
+              }}
+            >
+              <h3
+                className="mb-5 text-xl"
+                style={{ fontFamily: "'Noto Serif', serif" }}
+              >
+                Thông tin giao hàng
+              </h3>
+              <div className="space-y-5 text-xs leading-relaxed">
+                <div>
+                  <h4 className="mb-1 font-semibold">Khu vực giao hàng</h4>
+                  <p style={{ color: "var(--muted-foreground)" }}>
+                    Đại Tín 111 nhận giao hàng trên toàn quốc thông qua các đơn
+                    vị vận chuyển uy tín, đảm bảo sản phẩm được đóng gói cẩn
+                    thận và đến tay khách hàng an toàn.
+                  </p>
+                </div>
+                <div>
+                  <h4 className="mb-1 font-semibold">Phí vận chuyển</h4>
+                  <p style={{ color: "var(--muted-foreground)" }}>
+                    Phí vận chuyển được tính theo khu vực giao hàng và trọng
+                    lượng đơn hàng.
+                  </p>
+                  <p
+                    className="mt-1"
+                    style={{ color: "var(--muted-foreground)" }}
+                  >
+                    Mức phí sẽ được hiển thị khi khách hàng tiến hành đặt hàng
+                    hoặc được nhân viên thông báo trước khi xác nhận đơn.
+                  </p>
+                </div>
+                <div>
+                  <h4 className="mb-1 font-semibold">Miễn phí giao hàng</h4>
+                  <p style={{ color: "var(--muted-foreground)" }}>
+                    Đại Tín 111 áp dụng miễn phí vận chuyển đối với các đơn hàng
+                    từ 1 triệu đồng, áp dụng theo từng chương trình hoặc khu vực
+                    giao hàng.
+                  </p>
+                </div>
+                <div>
+                  <h4 className="mb-1 font-semibold">Thời gian giao hàng</h4>
+                  <p style={{ color: "var(--muted-foreground)" }}>
+                    Khu vực nội thành: 1–2 ngày làm việc.
+                    <br />
+                    Các tỉnh thành khác: 2–5 ngày làm việc, tùy địa điểm và đơn
+                    vị vận chuyển.
+                  </p>
+                </div>
+                <div>
+                  <h4 className="mb-1 font-semibold">Kiểm tra hàng</h4>
+                  <p style={{ color: "var(--muted-foreground)" }}>
+                    Quý khách vui lòng kiểm tra tình trạng sản phẩm ngay khi
+                    nhận hàng. Nếu phát hiện sản phẩm bị hư hỏng do quá trình
+                    vận chuyển hoặc giao sai đơn, vui lòng liên hệ với Đại Tín
+                    111 để được hỗ trợ nhanh chóng.
+                  </p>
+                  <p
+                    className="mt-2"
+                    style={{ color: "var(--muted-foreground)" }}
+                  >
+                    Đại Tín 111 luôn cam kết mang đến sản phẩm chất lượng, đóng
+                    gói cẩn thận và giao hàng đúng hẹn nhằm mang lại trải nghiệm
+                    mua sắm tốt nhất cho khách hàng.
+                  </p>
+                </div>
+              </div>
+            </div>
+
             {/* <div
               className="p-6 rounded-2xl"
               style={{ background: 'var(--secondary)', border: '1px solid var(--border)' }}
@@ -303,6 +376,103 @@ export function ContactPage() {
                 </div>
               ))}
             </div> */}
+          </div>
+        </div>
+
+        <div
+          className="mt-14 rounded-3xl p-8 md:p-10"
+          style={{
+            background: "var(--secondary)",
+            border: "1px solid var(--border)",
+          }}
+        >
+          <h3
+            className="mb-8 text-2xl"
+            style={{ fontFamily: "'Noto Serif', serif" }}
+          >
+            Thông tin giao hàng
+          </h3>
+          <div className="grid gap-8 text-xs leading-relaxed md:grid-cols-2 lg:grid-cols-3">
+            <div
+              className="rounded-2xl border p-5"
+              style={{
+                background: "var(--card)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <h4 className="mb-1 font-semibold">Khu vực giao hàng</h4>
+              <p style={{ color: "var(--muted-foreground)" }}>
+                Đại Tín 111 nhận giao hàng trên toàn quốc thông qua các đơn vị
+                vận chuyển uy tín, đảm bảo sản phẩm được đóng gói cẩn thận và
+                đến tay khách hàng an toàn.
+              </p>
+            </div>
+            <div
+              className="rounded-2xl border p-5"
+              style={{
+                background: "var(--card)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <h4 className="mb-1 font-semibold">Phí vận chuyển</h4>
+              <p style={{ color: "var(--muted-foreground)" }}>
+                Phí vận chuyển được tính theo khu vực giao hàng và trọng lượng
+                đơn hàng.
+              </p>
+              <p className="mt-1" style={{ color: "var(--muted-foreground)" }}>
+                Mức phí sẽ được hiển thị khi khách hàng tiến hành đặt hàng hoặc
+                được nhân viên thông báo trước khi xác nhận đơn.
+              </p>
+            </div>
+            <div
+              className="rounded-2xl border p-5"
+              style={{
+                background: "var(--card)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <h4 className="mb-1 font-semibold">Miễn phí giao hàng</h4>
+              <p style={{ color: "var(--muted-foreground)" }}>
+                Đại Tín 111 áp dụng miễn phí vận chuyển đối với các đơn hàng từ
+                1 triệu đồng, áp dụng theo từng chương trình hoặc khu vực giao
+                hàng.
+              </p>
+            </div>
+            <div
+              className="rounded-2xl border p-5"
+              style={{
+                background: "var(--card)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <h4 className="mb-1 font-semibold">Thời gian giao hàng</h4>
+              <p style={{ color: "var(--muted-foreground)" }}>
+                Khu vực nội thành: 1–2 ngày làm việc.
+                <br />
+                Các tỉnh thành khác: 2–5 ngày làm việc, tùy địa điểm và đơn vị
+                vận chuyển.
+              </p>
+            </div>
+            <div
+              className="rounded-2xl border p-5 md:col-span-2 lg:col-span-2"
+              style={{
+                background: "var(--card)",
+                borderColor: "var(--border)",
+              }}
+            >
+              <h4 className="mb-1 font-semibold">Kiểm tra hàng</h4>
+              <p style={{ color: "var(--muted-foreground)" }}>
+                Quý khách vui lòng kiểm tra tình trạng sản phẩm ngay khi nhận
+                hàng. Nếu phát hiện sản phẩm bị hư hỏng do quá trình vận chuyển
+                hoặc giao sai đơn, vui lòng liên hệ với Đại Tín 111 để được hỗ
+                trợ nhanh chóng.
+              </p>
+              <p className="mt-2" style={{ color: "var(--muted-foreground)" }}>
+                Đại Tín 111 luôn cam kết mang đến sản phẩm chất lượng, đóng gói
+                cẩn thận và giao hàng đúng hẹn nhằm mang lại trải nghiệm mua sắm
+                tốt nhất cho khách hàng.
+              </p>
+            </div>
           </div>
         </div>
       </section>

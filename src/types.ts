@@ -22,6 +22,14 @@ export interface CartItem {
 }
 
 export type OrderStatus = "Mới" | "Đang xử lý" | "Đang giao" | "Hoàn tất" | "Đã hủy";
+export type PaymentStatus = "Đã thanh toán" | "Chưa thanh toán";
+
+export interface OrderItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+}
 
 export interface AdminOrder {
   id: string;
@@ -31,8 +39,12 @@ export interface AdminOrder {
   phone: string;
   address: string;
   productSummary: string;
+  items: OrderItem[];
+  subtotal: number;
+  shipping: number;
   total: number;
   status: OrderStatus;
+  paymentStatus: PaymentStatus;
   createdAt: string;
 }
 

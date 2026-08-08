@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../App";
 import {
   getStoredCategories,
@@ -12,6 +12,7 @@ import { formatVnd } from "../currency";
 import type {
   AdminOrder,
   OrderStatus,
+  PaymentStatus,
   Product,
   QuestionStatus,
   UserQuestion,
@@ -19,6 +20,11 @@ import type {
 
 type AdminTab = "products" | "orders" | "questions";
 const NEW_CATEGORY_OPTION = "__new_category__";
+
+function getAdminTabFromUrl(): AdminTab {
+  const value = new URLSearchParams(window.location.search).get("tab");
+  return value === "orders" || value === "questions" ? value : "products";
+}
 
 const orderStatuses: OrderStatus[] = [
   "Mới",
@@ -50,21 +56,6 @@ function blankProduct(): Product {
   };
 }
 
-function blankOrder(): AdminOrder {
-  return {
-    id: "",
-    orderNumber: "",
-    customerName: "",
-    email: "",
-    phone: "",
-    address: "",
-    productSummary: "",
-    total: 0,
-    status: "Mới",
-    createdAt: new Date().toISOString(),
-  };
-}
-
 function blankQuestion(): UserQuestion {
   return {
     id: "",
@@ -84,6 +75,17 @@ function formatDate(value: string) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
+}
+
+function orderStatusStyle(status: OrderStatus) {
+  const styles: Record<OrderStatus, { background: string; color: string; border: string }> = {
+    "Mới": { background: "#dbeafe", color: "#1d4ed8", border: "#93c5fd" },
+    "Đang xử lý": { background: "#fef3c7", color: "#b45309", border: "#fcd34d" },
+    "Đang giao": { background: "#ede9fe", color: "#6d28d9", border: "#c4b5fd" },
+    "Hoàn tất": { background: "#dcfce7", color: "#15803d", border: "#86efac" },
+    "Đã hủy": { background: "#fee2e2", color: "#b42318", border: "#fca5a5" },
+  };
+  return styles[status];
 }
 
 function Field({
@@ -359,28 +361,27 @@ function ProductManager() {
 
 function OrderManager() {
   const [orders, setOrders] = useState<AdminOrder[]>(getStoredOrders);
-  const [editing, setEditing] = useState<AdminOrder | null>(null);
-  const [draft, setDraft] = useState<AdminOrder>(blankOrder());
-  const [formOpen, setFormOpen] = useState(true);
+  const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
+
+  useEffect(() => {
+    const syncOrders = () => setOrders(getStoredOrders());
+    window.addEventListener("storage", syncOrders);
+    return () => window.removeEventListener("storage", syncOrders);
+  }, []);
 
   const persist = (next: AdminOrder[]) => { setOrders(next); saveStoredOrders(next); };
-  const openNew = () => { setFormOpen(true); setEditing(null); setDraft(blankOrder()); };
-  const openEdit = (order: AdminOrder) => { setFormOpen(true); setEditing(order); setDraft(order); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const save = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!draft.customerName.trim()) return;
-    const next = { ...draft, id: draft.id || `order-${Date.now()}`, orderNumber: draft.orderNumber || `DT-${Date.now().toString().slice(-6)}`, createdAt: draft.createdAt || new Date().toISOString(), total: Number(draft.total) || 0 };
-    persist(editing ? orders.map((order) => order.id === editing.id ? next : order) : [next, ...orders]);
-    openNew();
+  const updateStatus = (order: AdminOrder, status: OrderStatus) => persist(orders.map((item) => item.id === order.id ? { ...item, status, paymentStatus: status === "Hoàn tất" ? "Đã thanh toán" as PaymentStatus : item.paymentStatus } : item));
+  const updatePaymentStatus = (order: AdminOrder, paymentStatus: PaymentStatus) => persist(orders.map((item) => item.id === order.id ? { ...item, paymentStatus } : item));
+  const cancelOrder = (order: AdminOrder) => {
+    if (order.status === "Đã hủy") return;
+    if (window.confirm(`Hủy đơn ${order.orderNumber}?`)) updateStatus(order, "Đã hủy");
   };
-  const remove = (order: AdminOrder) => { if (window.confirm(`Xóa đơn ${order.orderNumber}?`)) persist(orders.filter((item) => item.id !== order.id)); };
-  const updateStatus = (order: AdminOrder, status: OrderStatus) => persist(orders.map((item) => item.id === order.id ? { ...item, status } : item));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Quản lý đơn hàng</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{orders.length} đơn hàng</p></div><button onClick={openNew} className="rounded-full px-5 py-2.5 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>+ Thêm đơn hàng</button></div>
-      {formOpen && <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">{editing ? "Chỉnh sửa đơn hàng" : "Thêm đơn hàng"}</h3>{editing && <button type="button" onClick={openNew} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Hủy chỉnh sửa</button>}</div><div className="grid gap-4 md:grid-cols-2"><Field label="Mã đơn"><input className={inputClass} value={draft.orderNumber} onChange={(e) => setDraft({ ...draft, orderNumber: e.target.value })} placeholder="Tự tạo nếu để trống" /></Field><Field label="Tên khách hàng *"><input required className={inputClass} value={draft.customerName} onChange={(e) => setDraft({ ...draft, customerName: e.target.value })} /></Field><Field label="Email"><input type="email" className={inputClass} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field><Field label="Số điện thoại"><input className={inputClass} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field><Field label="Địa chỉ giao hàng"><input className={inputClass} value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></Field><Field label="Tổng tiền (₫)"><input type="number" min="0" className={inputClass} value={draft.total || ""} onChange={(e) => setDraft({ ...draft, total: Number(e.target.value) })} /></Field><Field label="Trạng thái"><select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as OrderStatus })}>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></Field><Field label="Sản phẩm trong đơn"><input className={inputClass} value={draft.productSummary} onChange={(e) => setDraft({ ...draft, productSummary: e.target.value })} placeholder="Ví dụ: Matcha 30g × 2" /></Field></div><button type="submit" className="mt-5 rounded-full px-6 py-3 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>{editing ? "Lưu thay đổi" : "Thêm đơn hàng"}</button></form>}
-      <div className="overflow-x-auto rounded-2xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><table className="w-full min-w-[850px] text-left text-sm"><thead><tr style={{ borderBottom: "1px solid var(--border)" }}>{["Đơn hàng", "Khách hàng", "Sản phẩm", "Tổng tiền", "Trạng thái", "Ngày tạo", ""].map((heading) => <th key={heading} className="px-4 py-4 text-xs font-semibold" style={{ color: "var(--muted-foreground)" }}>{heading}</th>)}</tr></thead><tbody>{orders.map((order) => <tr key={order.id} style={{ borderBottom: "1px solid var(--border)" }}><td className="px-4 py-4 font-semibold">{order.orderNumber}<div className="text-xs font-normal" style={{ color: "var(--muted-foreground)" }}>{order.phone}</div></td><td className="px-4 py-4">{order.customerName}<div className="text-xs" style={{ color: "var(--muted-foreground)" }}>{order.address || "Chưa có địa chỉ"}</div></td><td className="max-w-48 truncate px-4 py-4">{order.productSummary || "—"}</td><td className="px-4 py-4 font-semibold" style={{ color: "var(--primary)" }}>{formatVnd(order.total)}</td><td className="px-4 py-4"><select className="rounded-lg border px-2 py-1.5 text-xs" value={order.status} onChange={(e) => updateStatus(order, e.target.value as OrderStatus)}>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></td><td className="px-4 py-4 text-xs" style={{ color: "var(--muted-foreground)" }}>{formatDate(order.createdAt)}</td><td className="px-4 py-4"><div className="flex gap-2"><button onClick={() => openEdit(order)} className="text-xs font-semibold" style={{ color: "var(--primary)" }}>Sửa</button><button onClick={() => remove(order)} className="text-xs" style={{ color: "#b42318" }}>Xóa</button></div></td></tr>)}</tbody></table>{orders.length === 0 && <div className="px-6 py-16 text-center"><p className="text-3xl">📦</p><p className="mt-3 font-semibold">Chưa có đơn hàng</p><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>Đơn hàng mới sẽ xuất hiện ở đây.</p></div>}</div>
+      <div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Quản lý đơn hàng</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{orders.length} đơn hàng · Xem thông tin, cập nhật trạng thái hoặc hủy đơn</p></div>
+      <div className="overflow-x-auto rounded-2xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><table className="w-full min-w-[980px] text-left text-sm"><thead><tr style={{ borderBottom: "1px solid var(--border)" }}>{["Đơn hàng", "Khách hàng", "Sản phẩm", "Tổng tiền", "Trạng thái", "Thanh toán", "Ngày tạo", "Thao tác"].map((heading) => <th key={heading} className="px-4 py-4 text-xs font-semibold" style={{ color: "var(--muted-foreground)" }}>{heading}</th>)}</tr></thead><tbody>{orders.map((order) => { const statusStyle = orderStatusStyle(order.status); return <tr key={order.id} style={{ borderBottom: "1px solid var(--border)" }}><td className="px-4 py-4 font-semibold">{order.orderNumber}<div className="text-xs font-normal" style={{ color: "var(--muted-foreground)" }}>{order.phone}</div></td><td className="px-4 py-4">{order.customerName}<div className="text-xs" style={{ color: "var(--muted-foreground)" }}>{order.address || "Chưa có địa chỉ"}</div></td><td className="max-w-48 truncate px-4 py-4">{order.productSummary || "—"}</td><td className="px-4 py-4 font-semibold" style={{ color: "var(--primary)" }}>{formatVnd(order.total)}</td><td className="px-4 py-4"><select className="rounded-full border px-2 py-1.5 text-xs font-semibold" style={{ background: statusStyle.background, color: statusStyle.color, borderColor: statusStyle.border }} value={order.status} onChange={(e) => updateStatus(order, e.target.value as OrderStatus)}>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></td><td className="px-4 py-4"><select className="rounded-full border px-2 py-1.5 text-xs font-semibold" style={{ background: order.paymentStatus === "Đã thanh toán" ? "#dcfce7" : "#fef3c7", color: order.paymentStatus === "Đã thanh toán" ? "#15803d" : "#b45309", borderColor: order.paymentStatus === "Đã thanh toán" ? "#86efac" : "#fcd34d" }} value={order.paymentStatus} onChange={(e) => updatePaymentStatus(order, e.target.value as PaymentStatus)}><option>Đã thanh toán</option><option>Chưa thanh toán</option></select></td><td className="px-4 py-4 text-xs" style={{ color: "var(--muted-foreground)" }}>{formatDate(order.createdAt)}</td><td className="px-4 py-4"><div className="flex gap-2"><button onClick={() => setSelectedOrder(order)} className="rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: "var(--secondary)", color: "var(--primary)" }}>Chi tiết</button><button disabled={order.status === "Đã hủy"} onClick={() => cancelOrder(order)} className="rounded-lg px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40" style={{ background: "#fee2e2", color: "#b42318" }}>Hủy đơn</button></div></td></tr>; })}</tbody></table>{orders.length === 0 && <div className="px-6 py-16 text-center"><p className="text-3xl">📦</p><p className="mt-3 font-semibold">Chưa có đơn hàng</p><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>Đơn hàng mới từ khách hàng sẽ xuất hiện ở đây.</p></div>}</div>
+      {selectedOrder && <div className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>Chi tiết giỏ hàng</p><h3 className="mt-1 text-xl" style={{ fontFamily: "'Noto Serif', serif" }}>{selectedOrder.orderNumber}</h3><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{selectedOrder.customerName} · {selectedOrder.phone}</p></div><button onClick={() => setSelectedOrder(null)} className="rounded-full px-3 py-1.5 text-sm" style={{ background: "var(--muted)", color: "var(--muted-foreground)" }}>Đóng</button></div><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[500px] text-left text-sm"><thead><tr style={{ borderBottom: "1px solid var(--border)" }}><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Sản phẩm</th><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Đơn giá</th><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Số lượng</th><th className="px-3 py-3 text-right text-xs" style={{ color: "var(--muted-foreground)" }}>Thành tiền</th></tr></thead><tbody>{selectedOrder.items?.length ? selectedOrder.items.map((item) => <tr key={item.productId} style={{ borderBottom: "1px solid var(--border)" }}><td className="px-3 py-3 font-medium">{item.productName}</td><td className="px-3 py-3">{formatVnd(item.unitPrice)}</td><td className="px-3 py-3">{item.quantity}</td><td className="px-3 py-3 text-right font-semibold">{formatVnd(item.unitPrice * item.quantity)}</td></tr>) : <tr><td colSpan={4} className="px-3 py-5 text-sm" style={{ color: "var(--muted-foreground)" }}>{selectedOrder.productSummary || "Chưa có thông tin sản phẩm chi tiết."}</td></tr>}</tbody></table></div><div className="mt-5 ml-auto max-w-xs space-y-2 border-t pt-4 text-sm" style={{ borderColor: "var(--border)" }}><div className="flex justify-between"><span style={{ color: "var(--muted-foreground)" }}>Tạm tính</span><span>{formatVnd(selectedOrder.subtotal)}</span></div><div className="flex justify-between"><span style={{ color: "var(--muted-foreground)" }}>Phí vận chuyển</span><span style={{ color: selectedOrder.shipping === 0 ? "var(--primary)" : "inherit" }}>{selectedOrder.shipping === 0 ? "Miễn phí" : formatVnd(selectedOrder.shipping)}</span></div><div className="flex justify-between border-t pt-3 font-semibold" style={{ borderColor: "var(--border)" }}><span>Tổng cộng</span><span style={{ color: "var(--primary)" }}>{formatVnd(selectedOrder.total)}</span></div></div></div>}
     </div>
   );
 }
@@ -389,18 +390,18 @@ function QuestionManager() {
   const [questions, setQuestions] = useState<UserQuestion[]>(getStoredQuestions);
   const [editing, setEditing] = useState<UserQuestion | null>(null);
   const [draft, setDraft] = useState<UserQuestion>(blankQuestion());
-  const [formOpen, setFormOpen] = useState(true);
+  const [formOpen, setFormOpen] = useState(false);
   const persist = (next: UserQuestion[]) => { setQuestions(next); saveStoredQuestions(next); };
-  const openNew = () => { setFormOpen(true); setEditing(null); setDraft(blankQuestion()); };
   const openEdit = (question: UserQuestion) => { setFormOpen(true); setEditing(question); setDraft(question); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const save = (event: React.FormEvent) => { event.preventDefault(); if (!draft.name.trim() || !draft.message.trim()) return; const next = { ...draft, id: draft.id || `question-${Date.now()}` }; persist(editing ? questions.map((question) => question.id === editing.id ? next : question) : [next, ...questions]); openNew(); };
+  const closeEditor = () => { setFormOpen(false); setEditing(null); };
+  const save = (event: React.FormEvent) => { event.preventDefault(); if (!editing || !draft.name.trim() || !draft.message.trim()) return; persist(questions.map((question) => question.id === editing.id ? draft : question)); closeEditor(); };
   const remove = (question: UserQuestion) => { if (window.confirm("Xóa lời nhắn này?")) persist(questions.filter((item) => item.id !== question.id)); };
   const updateStatus = (question: UserQuestion, status: QuestionStatus) => persist(questions.map((item) => item.id === question.id ? { ...item, status } : item));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Câu hỏi người dùng</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{questions.length} lời nhắn</p></div><button onClick={openNew} className="rounded-full px-5 py-2.5 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>+ Thêm lời nhắn</button></div>
-      {formOpen && <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">{editing ? "Chỉnh sửa lời nhắn" : "Thêm lời nhắn"}</h3>{editing && <button type="button" onClick={openNew} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Hủy chỉnh sửa</button>}</div><div className="grid gap-4 md:grid-cols-2"><Field label="Tên *"><input required className={inputClass} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field><Field label="Chủ đề"><input className={inputClass} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></Field><Field label="Email"><input type="email" className={inputClass} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field><Field label="Số điện thoại"><input className={inputClass} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field><Field label="Trạng thái"><select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as QuestionStatus })}><option>Chưa trả lời</option><option>Đã trả lời</option></select></Field><Field label="Phản hồi của admin"><input className={inputClass} value={draft.adminReply} onChange={(e) => setDraft({ ...draft, adminReply: e.target.value })} /></Field><div className="md:col-span-2"><Field label="Lời nhắn *"><textarea required className={`${inputClass} min-h-28`} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} /></Field></div></div><button type="submit" className="mt-5 rounded-full px-6 py-3 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>{editing ? "Lưu thay đổi" : "Thêm lời nhắn"}</button></form>}
+      <div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Câu hỏi người dùng</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{questions.length} lời nhắn · Xem, phản hồi hoặc cập nhật trạng thái câu hỏi</p></div>
+      {formOpen && <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">Chỉnh sửa lời nhắn</h3><button type="button" onClick={closeEditor} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Đóng</button></div><div className="grid gap-4 md:grid-cols-2"><Field label="Tên *"><input required className={inputClass} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field><Field label="Chủ đề"><input className={inputClass} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></Field><Field label="Email"><input type="email" className={inputClass} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field><Field label="Số điện thoại"><input className={inputClass} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field><Field label="Trạng thái"><select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as QuestionStatus })}><option>Chưa trả lời</option><option>Đã trả lời</option></select></Field><Field label="Phản hồi của admin"><input className={inputClass} value={draft.adminReply} onChange={(e) => setDraft({ ...draft, adminReply: e.target.value })} /></Field><div className="md:col-span-2"><Field label="Lời nhắn *"><textarea required className={`${inputClass} min-h-28`} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} /></Field></div></div><button type="submit" className="mt-5 rounded-full px-6 py-3 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>Lưu thay đổi</button></form>}
       <div className="space-y-4">{questions.map((question) => <article key={question.id} className="rounded-2xl p-5" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{question.subject || "Không có chủ đề"}</h3><select className="rounded-full border px-2 py-1 text-xs" value={question.status} onChange={(e) => updateStatus(question, e.target.value as QuestionStatus)}><option>Chưa trả lời</option><option>Đã trả lời</option></select></div><p className="mt-1 text-xs" style={{ color: "var(--muted-foreground)" }}>{question.name} · {question.email || question.phone || "Không có thông tin liên hệ"} · {formatDate(question.createdAt)}</p></div><div className="flex gap-3 text-xs"><button onClick={() => openEdit(question)} className="font-semibold" style={{ color: "var(--primary)" }}>Sửa</button><button onClick={() => remove(question)} style={{ color: "#b42318" }}>Xóa</button></div></div><p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">{question.message}</p>{question.adminReply && <div className="mt-4 rounded-xl p-3 text-sm" style={{ background: "var(--secondary)" }}><span className="font-semibold">Phản hồi: </span>{question.adminReply}</div>}</article>)}{questions.length === 0 && <div className="rounded-2xl px-6 py-16 text-center" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><p className="text-3xl">💬</p><p className="mt-3 font-semibold">Chưa có câu hỏi</p><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>Lời nhắn từ trang Liên hệ sẽ xuất hiện ở đây.</p></div>}</div>
     </div>
   );
@@ -408,11 +409,29 @@ function QuestionManager() {
 
 export function AdminPage() {
   const [authenticated, setAuthenticated] = useState(() => sessionStorage.getItem("dai-tin-admin-auth") === "true");
-  const [tab, setTab] = useState<AdminTab>("products");
+  const [tab, setTab] = useState<AdminTab>(getAdminTabFromUrl);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("tab")) {
+      url.searchParams.set("tab", tab);
+      window.history.replaceState(null, "", url);
+    }
+
+    const syncTab = () => setTab(getAdminTabFromUrl());
+    window.addEventListener("popstate", syncTab);
+    return () => window.removeEventListener("popstate", syncTab);
+  }, [tab]);
 
   if (!authenticated) return <AdminLogin onLogin={() => setAuthenticated(true)} />;
 
   const logout = () => { sessionStorage.removeItem("dai-tin-admin-auth"); setAuthenticated(false); };
+  const changeTab = (nextTab: AdminTab) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", nextTab);
+    window.history.pushState(null, "", url);
+    setTab(nextTab);
+  };
   const tabs: { id: AdminTab; label: string; icon: string }[] = [
     { id: "products", label: "Sản phẩm", icon: "🍃" },
     { id: "orders", label: "Quản lý đơn hàng", icon: "📦" },
@@ -423,7 +442,7 @@ export function AdminPage() {
     <div className="min-h-screen" style={{ background: "var(--background)" }}>
       <header className="border-b" style={{ background: "var(--card)", borderColor: "var(--border)" }}><div className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-4"><button onClick={() => window.location.assign("/")} className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl text-xl" style={{ background: "var(--secondary)" }}>🍵</span><span className="text-left"><span className="block text-sm font-semibold" style={{ color: "var(--primary)" }}>Đại Tín 111</span><span className="block text-xs" style={{ color: "var(--muted-foreground)" }}>Trang quản trị</span></span></button><div className="flex items-center gap-3"><button onClick={() => window.location.assign("/")} className="rounded-full px-4 py-2 text-sm" style={{ background: "var(--secondary)", color: "var(--primary)" }}>Xem cửa hàng</button><button onClick={logout} className="rounded-full px-4 py-2 text-sm" style={{ color: "var(--muted-foreground)" }}>Đăng xuất</button></div></div></header>
       <div className="mx-auto grid max-w-[1440px] gap-8 px-6 py-8 lg:grid-cols-[240px_1fr]">
-        <aside><div className="sticky top-6 rounded-2xl p-3" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>{tabs.map((item) => <button key={item.id} onClick={() => setTab(item.id)} className="mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition-colors" style={{ background: tab === item.id ? "var(--secondary)" : "transparent", color: tab === item.id ? "var(--primary)" : "var(--muted-foreground)" }}><span>{item.icon}</span>{item.label}</button>)}</div></aside>
+        <aside><div className="sticky top-6 rounded-2xl p-3" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>{tabs.map((item) => <button key={item.id} onClick={() => changeTab(item.id)} className="mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition-colors" style={{ background: tab === item.id ? "var(--secondary)" : "transparent", color: tab === item.id ? "var(--primary)" : "var(--muted-foreground)" }}><span>{item.icon}</span>{item.label}</button>)}</div></aside>
         <main>{tab === "products" && <ProductManager />}{tab === "orders" && <OrderManager />}{tab === "questions" && <QuestionManager />}</main>
       </div>
     </div>
