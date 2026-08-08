@@ -79,7 +79,7 @@ export function ProductCard({ product }: ProductCardProps) {
             ))}
           </div>
           <span className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
-            {product.rating} ({product.reviewCount})
+            {product.rating}
           </span>
         </div>
 

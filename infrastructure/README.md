@@ -35,3 +35,40 @@ The schema is designed for the storefront and admin area:
 - `carts` and `cart_items` store persistent carts.
 - `orders` and `order_items` store checkout history with product-name and price snapshots.
 - `user_questions` stores feedback/contact messages and admin replies.
+
+## Move existing product images to local hosting storage
+
+The current catalog seed uses remote image URLs. After MySQL is running, this
+script downloads those images into `public/uploads/products/` and updates each
+`products.image_url` value to `/uploads/products/<filename>`:
+
+Install the Node.js database driver once:
+
+```bash
+npm install mysql2
+```
+
+Then run:
+
+```bash
+node infrastructure/scripts/migrate-product-images.mjs --dry-run
+node infrastructure/scripts/migrate-product-images.mjs
+```
+
+The script skips images that already use `/uploads/products/`, supports JPG and
+PNG, and reads the `MYSQL_*` connection variables from the environment. Set
+`UPLOAD_DIRECTORY` when the hosting server uses a different public uploads path.
+It does not delete the original remote images.
+
+## Run the Node upload server
+
+Build the frontend and start the Node server. It serves the app, `/admin-page`,
+and the image upload endpoint at `/api/upload`:
+
+```bash
+npm run build
+npm start
+```
+
+Uploaded images are saved to `public/uploads/products/` by default. Set
+`UPLOAD_DIRECTORY` if your hosting provider uses a different writable folder.

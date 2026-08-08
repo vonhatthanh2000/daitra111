@@ -1,4 +1,4 @@
-export type Category = 'Tất cả' | 'Bột Matcha' | 'Trà lá' | 'Trà phối';
+export type Category = string;
 
 export interface Product {
   id: string;
@@ -6,12 +6,11 @@ export interface Product {
   subtitle: string;
   price: number;
   originalPrice?: number;
-  category: Exclude<Category, 'Tất cả'>;
+  category: Category;
   weight: string;
   image: string;
   badge?: string;
   rating: number;
-  reviewCount: number;
   description: string;
   details: string[];
   isFeatured: boolean;

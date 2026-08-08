@@ -126,7 +126,7 @@ export function ContactPage() {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, name: e.target.value }))
                       }
-                      placeholder="Emma Tran"
+                      placeholder="Huong Tran"
                       style={inputStyle}
                       onFocus={(e) => {
                         e.currentTarget.style.borderColor = "var(--primary)";

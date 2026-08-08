@@ -3,19 +3,16 @@ import { useApp } from "../App";
 import { ProductCard } from "../components/ProductCard";
 import type { Category } from "../types";
 
-const categories: Category[] = [
-  "Tất cả",
-  "Bột Matcha",
-  "Trà lá",
-  "Trà phối",
-] as Category[];
-
 export function HomePage() {
   const { navigate, products } = useApp();
   const [activeCategory, setActiveCategory] = useState<Category>(
     "Tất cả" as Category,
   );
 
+  const categories: Category[] = [
+    "Tất cả",
+    ...new Set(products.map((product) => product.category)),
+  ];
   const featuredProducts = products.filter((p) => p.isFeatured);
   const filteredProducts =
     activeCategory === ("Tất cả" as Category)

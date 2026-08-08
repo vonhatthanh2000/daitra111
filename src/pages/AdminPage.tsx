@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useApp } from "../App";
 import {
+  getStoredCategories,
   getStoredOrders,
   getStoredQuestions,
+  saveStoredCategories,
   saveStoredOrders,
   saveStoredQuestions,
 } from "../adminStorage";
@@ -16,8 +18,8 @@ import type {
 } from "../types";
 
 type AdminTab = "products" | "orders" | "questions";
+const NEW_CATEGORY_OPTION = "__new_category__";
 
-const categories: Product["category"][] = ["Bột Matcha", "Trà lá", "Trà phối"];
 const orderStatuses: OrderStatus[] = [
   "Mới",
   "Đang xử lý",
@@ -37,12 +39,11 @@ function blankProduct(): Product {
     subtitle: "",
     price: 0,
     originalPrice: undefined,
-    category: "Bột Matcha",
+    category: "",
     weight: "",
     image: "",
     badge: undefined,
     rating: 0,
-    reviewCount: 0,
     description: "",
     details: [],
     isFeatured: false,
@@ -100,6 +101,31 @@ function Field({
   );
 }
 
+function RatingEditor({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type="button"
+          onClick={() => onChange(star)}
+          className="text-3xl leading-none transition-transform hover:scale-110"
+          style={{ color: star <= Math.floor(value) ? "#c97a3e" : "var(--border)" }}
+          aria-label={`${star} sao`}
+        >
+          ★
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -141,23 +167,86 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
 
 function ProductManager() {
   const { products, saveProducts } = useApp();
+  const [categoryList, setCategoryList] = useState<string[]>(getStoredCategories);
   const [editing, setEditing] = useState<Product | null>(null);
-  const [draft, setDraft] = useState<Product>(blankProduct());
+  const [draft, setDraft] = useState<Product>(() => ({ ...blankProduct(), category: getStoredCategories()[0] || "" }));
+  const [formOpen, setFormOpen] = useState(true);
+  const [newCategory, setNewCategory] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [categoryError, setCategoryError] = useState("");
+  const [imageError, setImageError] = useState("");
 
   const openNew = () => {
+    setFormOpen(true);
     setEditing(null);
-    setDraft(blankProduct());
+    setDraft({ ...blankProduct(), category: categoryList[0] || "" });
+    setNewCategory("");
+    setAddingCategory(false);
+    setCategoryError("");
+    setImageError("");
   };
 
   const openEdit = (product: Product) => {
+    setFormOpen(true);
     setEditing(product);
     setDraft({ ...product, details: [...product.details] });
+    setNewCategory("");
+    setAddingCategory(false);
+    setCategoryError("");
+    setImageError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const addCategory = () => {
+    const category = newCategory.trim();
+    if (!category) return;
+    if (categoryList.some((item) => item.toLocaleLowerCase() === category.toLocaleLowerCase())) {
+      setCategoryError("Danh mục này đã tồn tại.");
+      return;
+    }
+    const nextCategories = [...categoryList, category];
+    setCategoryList(nextCategories);
+    saveStoredCategories(nextCategories);
+    setDraft({ ...draft, category });
+    setNewCategory("");
+    setAddingCategory(false);
+    setCategoryError("");
+  };
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      setImageError("Vui lòng chọn file JPG hoặc PNG.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError("Ảnh không được lớn hơn 5MB.");
+      return;
+    }
+    setImageError("Đang tải ảnh lên...");
+
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const result = (await response.json()) as { url?: string; error?: string };
+      if (!response.ok || !result.url) {
+        throw new Error(result.error || "Không thể tải ảnh lên.");
+      }
+      setDraft((current) => ({ ...current, image: result.url! }));
+      setImageError("");
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : "Không thể tải ảnh lên.");
+    }
   };
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!draft.name.trim() || !draft.price || !draft.weight.trim()) return;
+    if (!draft.name.trim() || !draft.price || !draft.weight.trim() || !draft.category) return;
 
     const next = {
       ...draft,
@@ -166,7 +255,8 @@ function ProductManager() {
       badge: draft.badge?.trim() || undefined,
       originalPrice: draft.originalPrice || undefined,
       image: draft.image.trim() || "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=600&h=600&fit=crop&auto=format&q=80",
-      details: draft.details.filter(Boolean),
+      details: draft.details.map((detail) => detail.trim()).filter(Boolean),
+      rating: Math.max(0, Math.min(5, draft.rating)),
     };
     saveProducts(editing ? products.map((product) => product.id === editing.id ? next : product) : [next, ...products]);
     openNew();
@@ -179,6 +269,18 @@ function ProductManager() {
     }
   };
 
+  const renderProductGrid = (items: Product[]) => (
+    <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+      {items.map((product) => (
+        <article key={product.id} className="overflow-hidden rounded-2xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
+          <div className="relative overflow-hidden" style={{ paddingBottom: "100%", background: "var(--secondary)" }}><img src={product.image} alt={product.name} className="absolute inset-0 h-full w-full object-cover" />{product.badge && <span className="absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "var(--primary)", color: "#fff" }}>{product.badge}</span>}</div>
+          <div className="flex min-h-32 flex-col gap-2 p-4"><p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--accent)" }}>{product.category}</p><h3 className="line-clamp-2 text-sm font-semibold leading-snug" style={{ fontFamily: "'Noto Serif', serif" }}>{product.name}</h3><p className="mt-auto text-sm font-bold" style={{ color: "var(--primary)" }}>{formatVnd(product.price)} <span className="font-normal" style={{ color: "var(--muted-foreground)" }}>/ {product.weight}</span></p></div>
+          <div className="flex gap-2 border-t p-3" style={{ borderColor: "var(--border)" }}><button onClick={() => openEdit(product)} className="flex-1 rounded-lg py-2 text-sm font-semibold" style={{ background: "var(--secondary)", color: "var(--primary)" }}>Chỉnh sửa</button><button onClick={() => remove(product)} className="rounded-lg px-4 py-2 text-sm" style={{ color: "#b42318" }}>Xóa</button></div>
+        </article>
+      ))}
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -186,18 +288,49 @@ function ProductManager() {
         <button onClick={openNew} className="rounded-full px-5 py-2.5 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>+ Thêm sản phẩm</button>
       </div>
 
-      {(editing || draft.name === "") && (
+      {formOpen && (
         <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
           <div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">{editing ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm mới"}</h3>{editing && <button type="button" onClick={openNew} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Hủy chỉnh sửa</button>}</div>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Tên sản phẩm *"><input required className={inputClass} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Ví dụ: Trà Sencha" /></Field>
             <Field label="Tên phụ"><input className={inputClass} value={draft.subtitle} onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })} placeholder="Mô tả ngắn" /></Field>
-            <Field label="Danh mục *"><select className={inputClass} value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as Product["category"] })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></Field>
+            <Field label="Danh mục *">
+              <select required className={inputClass} value={addingCategory ? NEW_CATEGORY_OPTION : draft.category} onChange={(e) => {
+                if (e.target.value === NEW_CATEGORY_OPTION) {
+                  setAddingCategory(true);
+                  setCategoryError("");
+                  setTimeout(() => document.getElementById("new-category-input")?.focus(), 0);
+                } else {
+                  setAddingCategory(false);
+                  setDraft({ ...draft, category: e.target.value });
+                }
+              }}>
+                  <option value="" disabled>Chọn danh mục</option>
+                  {categoryList.map((category) => <option key={category}>{category}</option>)}
+                  <option value={NEW_CATEGORY_OPTION}>+ Thêm danh mục mới</option>
+                </select>
+              {addingCategory && <div className="mt-2 flex gap-2">
+                <input id="new-category-input" className={inputClass} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Tên danh mục mới" />
+                <button type="button" onClick={addCategory} className="whitespace-nowrap rounded-xl px-3 text-xs font-semibold" style={{ background: "var(--primary)", color: "#fff" }}>Thêm</button>
+              </div>}
+              {categoryError && <p className="mt-1 text-xs" style={{ color: "#b42318" }}>{categoryError}</p>}
+            </Field>
             <Field label="Nhãn sản phẩm"><input className={inputClass} value={draft.badge || ""} onChange={(e) => setDraft({ ...draft, badge: e.target.value })} placeholder="Bán chạy nhất, Giới hạn..." /></Field>
             <Field label="Giá bán (₫) *"><input required min="0" type="number" className={inputClass} value={draft.price || ""} onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })} /></Field>
             <Field label="Giá gốc (₫)"><input min="0" type="number" className={inputClass} value={draft.originalPrice || ""} onChange={(e) => setDraft({ ...draft, originalPrice: Number(e.target.value) || undefined })} /></Field>
             <Field label="Khối lượng *"><input required className={inputClass} value={draft.weight} onChange={(e) => setDraft({ ...draft, weight: e.target.value })} placeholder="50g" /></Field>
-            <Field label="Ảnh sản phẩm (URL)"><input className={inputClass} value={draft.image} onChange={(e) => setDraft({ ...draft, image: e.target.value })} placeholder="https://..." /></Field>
+            <Field label="Đánh giá sản phẩm">
+              <div className="flex items-center gap-2">
+                <RatingEditor value={draft.rating} onChange={(rating) => setDraft({ ...draft, rating })} />
+                <input type="number" min="0" max="5" step="0.1" className={`${inputClass} !w-16 px-2 text-center`} value={draft.rating} onChange={(e) => setDraft({ ...draft, rating: Math.max(0, Math.min(5, Number(e.target.value))) })} aria-label="Điểm đánh giá từ 0 đến 5" />
+              </div>
+            </Field>
+            <Field label="Ảnh sản phẩm (URL)"><input className={inputClass} value={draft.image.startsWith("data:") ? "" : draft.image} onChange={(e) => setDraft({ ...draft, image: e.target.value })} placeholder="https://..." /></Field>
+            <Field label="Hoặc tải ảnh JPG/PNG">
+              <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={handleImageUpload} className="block w-full rounded-xl border px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--secondary)] file:px-3 file:py-2 file:text-xs file:font-semibold" />
+              {imageError && <p className="mt-1 text-xs" style={{ color: "#b42318" }}>{imageError}</p>}
+              {draft.image && <img src={draft.image} alt="Xem trước ảnh sản phẩm" className="mt-3 h-24 w-24 rounded-xl object-cover" />}
+            </Field>
             <Field label="Mô tả"><textarea className={`${inputClass} min-h-24`} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></Field>
             <Field label="Thông tin chi tiết (mỗi dòng một mục)"><textarea className={`${inputClass} min-h-24`} value={draft.details.join("\n")} onChange={(e) => setDraft({ ...draft, details: e.target.value.split("\n") })} placeholder="Xuất xứ: ...\nNhiệt độ pha: ..." /></Field>
           </div>
@@ -206,14 +339,20 @@ function ProductManager() {
         </form>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {products.map((product) => (
-          <article key={product.id} className="overflow-hidden rounded-2xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
-            <div className="flex gap-4 p-4"><img src={product.image} alt={product.name} className="h-20 w-20 rounded-xl object-cover" /><div className="min-w-0 flex-1"><p className="text-xs font-semibold" style={{ color: "var(--primary)" }}>{product.category}</p><h3 className="mt-1 truncate font-semibold">{product.name}</h3><p className="mt-1 text-sm font-bold" style={{ color: "var(--primary)" }}>{formatVnd(product.price)} <span className="font-normal" style={{ color: "var(--muted-foreground)" }}>/ {product.weight}</span></p>{product.badge && <span className="mt-2 inline-block rounded-full px-2 py-1 text-[11px]" style={{ background: "var(--secondary)", color: "var(--primary)" }}>{product.badge}</span>}</div></div>
-            <div className="flex gap-2 border-t p-3" style={{ borderColor: "var(--border)" }}><button onClick={() => openEdit(product)} className="flex-1 rounded-lg py-2 text-sm font-semibold" style={{ background: "var(--secondary)", color: "var(--primary)" }}>Chỉnh sửa</button><button onClick={() => remove(product)} className="rounded-lg px-4 py-2 text-sm" style={{ color: "#b42318" }}>Xóa</button></div>
-          </article>
-        ))}
+      <div>
+        <h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Xem trước</h2>
+        <p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>Bố cục sản phẩm giống như trên trang chủ.</p>
       </div>
+
+      <section className="space-y-5">
+        <div><p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>Bán chạy nhất</p><h3 className="mt-1 text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Sản phẩm nổi bật</h3></div>
+        {renderProductGrid(products.filter((product) => product.isFeatured))}
+      </section>
+
+      <section className="space-y-5">
+        <div><p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>Khám phá bộ sưu tập</p><h3 className="mt-1 text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Tất cả sản phẩm</h3></div>
+        {renderProductGrid(products)}
+      </section>
     </div>
   );
 }
@@ -222,10 +361,11 @@ function OrderManager() {
   const [orders, setOrders] = useState<AdminOrder[]>(getStoredOrders);
   const [editing, setEditing] = useState<AdminOrder | null>(null);
   const [draft, setDraft] = useState<AdminOrder>(blankOrder());
+  const [formOpen, setFormOpen] = useState(true);
 
   const persist = (next: AdminOrder[]) => { setOrders(next); saveStoredOrders(next); };
-  const openNew = () => { setEditing(null); setDraft(blankOrder()); };
-  const openEdit = (order: AdminOrder) => { setEditing(order); setDraft(order); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const openNew = () => { setFormOpen(true); setEditing(null); setDraft(blankOrder()); };
+  const openEdit = (order: AdminOrder) => { setFormOpen(true); setEditing(order); setDraft(order); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const save = (event: React.FormEvent) => {
     event.preventDefault();
     if (!draft.customerName.trim()) return;
@@ -239,7 +379,7 @@ function OrderManager() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Quản lý đơn hàng</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{orders.length} đơn hàng</p></div><button onClick={openNew} className="rounded-full px-5 py-2.5 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>+ Thêm đơn hàng</button></div>
-      {(editing || draft.customerName === "") && <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">{editing ? "Chỉnh sửa đơn hàng" : "Thêm đơn hàng"}</h3>{editing && <button type="button" onClick={openNew} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Hủy chỉnh sửa</button>}</div><div className="grid gap-4 md:grid-cols-2"><Field label="Mã đơn"><input className={inputClass} value={draft.orderNumber} onChange={(e) => setDraft({ ...draft, orderNumber: e.target.value })} placeholder="Tự tạo nếu để trống" /></Field><Field label="Tên khách hàng *"><input required className={inputClass} value={draft.customerName} onChange={(e) => setDraft({ ...draft, customerName: e.target.value })} /></Field><Field label="Email"><input type="email" className={inputClass} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field><Field label="Số điện thoại"><input className={inputClass} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field><Field label="Địa chỉ giao hàng"><input className={inputClass} value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></Field><Field label="Tổng tiền (₫)"><input type="number" min="0" className={inputClass} value={draft.total || ""} onChange={(e) => setDraft({ ...draft, total: Number(e.target.value) })} /></Field><Field label="Trạng thái"><select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as OrderStatus })}>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></Field><Field label="Sản phẩm trong đơn"><input className={inputClass} value={draft.productSummary} onChange={(e) => setDraft({ ...draft, productSummary: e.target.value })} placeholder="Ví dụ: Matcha 30g × 2" /></Field></div><button type="submit" className="mt-5 rounded-full px-6 py-3 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>{editing ? "Lưu thay đổi" : "Thêm đơn hàng"}</button></form>}
+      {formOpen && <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">{editing ? "Chỉnh sửa đơn hàng" : "Thêm đơn hàng"}</h3>{editing && <button type="button" onClick={openNew} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Hủy chỉnh sửa</button>}</div><div className="grid gap-4 md:grid-cols-2"><Field label="Mã đơn"><input className={inputClass} value={draft.orderNumber} onChange={(e) => setDraft({ ...draft, orderNumber: e.target.value })} placeholder="Tự tạo nếu để trống" /></Field><Field label="Tên khách hàng *"><input required className={inputClass} value={draft.customerName} onChange={(e) => setDraft({ ...draft, customerName: e.target.value })} /></Field><Field label="Email"><input type="email" className={inputClass} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field><Field label="Số điện thoại"><input className={inputClass} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field><Field label="Địa chỉ giao hàng"><input className={inputClass} value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></Field><Field label="Tổng tiền (₫)"><input type="number" min="0" className={inputClass} value={draft.total || ""} onChange={(e) => setDraft({ ...draft, total: Number(e.target.value) })} /></Field><Field label="Trạng thái"><select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as OrderStatus })}>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></Field><Field label="Sản phẩm trong đơn"><input className={inputClass} value={draft.productSummary} onChange={(e) => setDraft({ ...draft, productSummary: e.target.value })} placeholder="Ví dụ: Matcha 30g × 2" /></Field></div><button type="submit" className="mt-5 rounded-full px-6 py-3 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>{editing ? "Lưu thay đổi" : "Thêm đơn hàng"}</button></form>}
       <div className="overflow-x-auto rounded-2xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><table className="w-full min-w-[850px] text-left text-sm"><thead><tr style={{ borderBottom: "1px solid var(--border)" }}>{["Đơn hàng", "Khách hàng", "Sản phẩm", "Tổng tiền", "Trạng thái", "Ngày tạo", ""].map((heading) => <th key={heading} className="px-4 py-4 text-xs font-semibold" style={{ color: "var(--muted-foreground)" }}>{heading}</th>)}</tr></thead><tbody>{orders.map((order) => <tr key={order.id} style={{ borderBottom: "1px solid var(--border)" }}><td className="px-4 py-4 font-semibold">{order.orderNumber}<div className="text-xs font-normal" style={{ color: "var(--muted-foreground)" }}>{order.phone}</div></td><td className="px-4 py-4">{order.customerName}<div className="text-xs" style={{ color: "var(--muted-foreground)" }}>{order.address || "Chưa có địa chỉ"}</div></td><td className="max-w-48 truncate px-4 py-4">{order.productSummary || "—"}</td><td className="px-4 py-4 font-semibold" style={{ color: "var(--primary)" }}>{formatVnd(order.total)}</td><td className="px-4 py-4"><select className="rounded-lg border px-2 py-1.5 text-xs" value={order.status} onChange={(e) => updateStatus(order, e.target.value as OrderStatus)}>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></td><td className="px-4 py-4 text-xs" style={{ color: "var(--muted-foreground)" }}>{formatDate(order.createdAt)}</td><td className="px-4 py-4"><div className="flex gap-2"><button onClick={() => openEdit(order)} className="text-xs font-semibold" style={{ color: "var(--primary)" }}>Sửa</button><button onClick={() => remove(order)} className="text-xs" style={{ color: "#b42318" }}>Xóa</button></div></td></tr>)}</tbody></table>{orders.length === 0 && <div className="px-6 py-16 text-center"><p className="text-3xl">📦</p><p className="mt-3 font-semibold">Chưa có đơn hàng</p><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>Đơn hàng mới sẽ xuất hiện ở đây.</p></div>}</div>
     </div>
   );
@@ -249,9 +389,10 @@ function QuestionManager() {
   const [questions, setQuestions] = useState<UserQuestion[]>(getStoredQuestions);
   const [editing, setEditing] = useState<UserQuestion | null>(null);
   const [draft, setDraft] = useState<UserQuestion>(blankQuestion());
+  const [formOpen, setFormOpen] = useState(true);
   const persist = (next: UserQuestion[]) => { setQuestions(next); saveStoredQuestions(next); };
-  const openNew = () => { setEditing(null); setDraft(blankQuestion()); };
-  const openEdit = (question: UserQuestion) => { setEditing(question); setDraft(question); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const openNew = () => { setFormOpen(true); setEditing(null); setDraft(blankQuestion()); };
+  const openEdit = (question: UserQuestion) => { setFormOpen(true); setEditing(question); setDraft(question); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const save = (event: React.FormEvent) => { event.preventDefault(); if (!draft.name.trim() || !draft.message.trim()) return; const next = { ...draft, id: draft.id || `question-${Date.now()}` }; persist(editing ? questions.map((question) => question.id === editing.id ? next : question) : [next, ...questions]); openNew(); };
   const remove = (question: UserQuestion) => { if (window.confirm("Xóa lời nhắn này?")) persist(questions.filter((item) => item.id !== question.id)); };
   const updateStatus = (question: UserQuestion, status: QuestionStatus) => persist(questions.map((item) => item.id === question.id ? { ...item, status } : item));
@@ -259,7 +400,7 @@ function QuestionManager() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Câu hỏi người dùng</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{questions.length} lời nhắn</p></div><button onClick={openNew} className="rounded-full px-5 py-2.5 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>+ Thêm lời nhắn</button></div>
-      {(editing || draft.name === "") && <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">{editing ? "Chỉnh sửa lời nhắn" : "Thêm lời nhắn"}</h3>{editing && <button type="button" onClick={openNew} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Hủy chỉnh sửa</button>}</div><div className="grid gap-4 md:grid-cols-2"><Field label="Tên *"><input required className={inputClass} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field><Field label="Chủ đề"><input className={inputClass} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></Field><Field label="Email"><input type="email" className={inputClass} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field><Field label="Số điện thoại"><input className={inputClass} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field><Field label="Trạng thái"><select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as QuestionStatus })}><option>Chưa trả lời</option><option>Đã trả lời</option></select></Field><Field label="Phản hồi của admin"><input className={inputClass} value={draft.adminReply} onChange={(e) => setDraft({ ...draft, adminReply: e.target.value })} /></Field><div className="md:col-span-2"><Field label="Lời nhắn *"><textarea required className={`${inputClass} min-h-28`} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} /></Field></div></div><button type="submit" className="mt-5 rounded-full px-6 py-3 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>{editing ? "Lưu thay đổi" : "Thêm lời nhắn"}</button></form>}
+      {formOpen && <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">{editing ? "Chỉnh sửa lời nhắn" : "Thêm lời nhắn"}</h3>{editing && <button type="button" onClick={openNew} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Hủy chỉnh sửa</button>}</div><div className="grid gap-4 md:grid-cols-2"><Field label="Tên *"><input required className={inputClass} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field><Field label="Chủ đề"><input className={inputClass} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></Field><Field label="Email"><input type="email" className={inputClass} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field><Field label="Số điện thoại"><input className={inputClass} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field><Field label="Trạng thái"><select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as QuestionStatus })}><option>Chưa trả lời</option><option>Đã trả lời</option></select></Field><Field label="Phản hồi của admin"><input className={inputClass} value={draft.adminReply} onChange={(e) => setDraft({ ...draft, adminReply: e.target.value })} /></Field><div className="md:col-span-2"><Field label="Lời nhắn *"><textarea required className={`${inputClass} min-h-28`} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} /></Field></div></div><button type="submit" className="mt-5 rounded-full px-6 py-3 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>{editing ? "Lưu thay đổi" : "Thêm lời nhắn"}</button></form>}
       <div className="space-y-4">{questions.map((question) => <article key={question.id} className="rounded-2xl p-5" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{question.subject || "Không có chủ đề"}</h3><select className="rounded-full border px-2 py-1 text-xs" value={question.status} onChange={(e) => updateStatus(question, e.target.value as QuestionStatus)}><option>Chưa trả lời</option><option>Đã trả lời</option></select></div><p className="mt-1 text-xs" style={{ color: "var(--muted-foreground)" }}>{question.name} · {question.email || question.phone || "Không có thông tin liên hệ"} · {formatDate(question.createdAt)}</p></div><div className="flex gap-3 text-xs"><button onClick={() => openEdit(question)} className="font-semibold" style={{ color: "var(--primary)" }}>Sửa</button><button onClick={() => remove(question)} style={{ color: "#b42318" }}>Xóa</button></div></div><p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">{question.message}</p>{question.adminReply && <div className="mt-4 rounded-xl p-3 text-sm" style={{ background: "var(--secondary)" }}><span className="font-semibold">Phản hồi: </span>{question.adminReply}</div>}</article>)}{questions.length === 0 && <div className="rounded-2xl px-6 py-16 text-center" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><p className="text-3xl">💬</p><p className="mt-3 font-semibold">Chưa có câu hỏi</p><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>Lời nhắn từ trang Liên hệ sẽ xuất hiện ở đây.</p></div>}</div>
     </div>
   );

@@ -2,6 +2,7 @@ import type { AdminOrder, Product, UserQuestion } from "./types";
 import { products as defaultProducts } from "./data/products";
 
 const PRODUCTS_KEY = "dai-tin-admin-products";
+const CATEGORIES_KEY = "dai-tin-admin-categories";
 const ORDERS_KEY = "dai-tin-admin-orders";
 const QUESTIONS_KEY = "dai-tin-admin-questions";
 
@@ -23,11 +24,23 @@ function write<T>(key: string, value: T) {
 }
 
 export function getStoredProducts() {
-  return read<Product[]>(PRODUCTS_KEY, defaultProducts);
+  const stored = read<Array<Product & { reviewCount?: number }>>(PRODUCTS_KEY, defaultProducts);
+  return stored.map(({ reviewCount: _reviewCount, ...product }) => product);
 }
 
 export function saveStoredProducts(value: Product[]) {
   write(PRODUCTS_KEY, value);
+}
+
+export function getStoredCategories() {
+  const productCategories = getStoredProducts().map((product) => product.category);
+  const fallback = [...new Set([...defaultProducts.map((product) => product.category), ...productCategories])];
+  const stored = read<string[]>(CATEGORIES_KEY, []);
+  return [...new Set([...stored, ...fallback])];
+}
+
+export function saveStoredCategories(value: string[]) {
+  write(CATEGORIES_KEY, value);
 }
 
 export function getStoredOrders() {

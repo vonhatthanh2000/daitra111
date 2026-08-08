@@ -119,12 +119,6 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
                 ))}
               </div>
               <span className="text-sm font-medium">{product.rating}</span>
-              <span
-                className="text-xs"
-                style={{ color: "var(--muted-foreground)" }}
-              >
-                ({product.reviewCount} đánh giá)
-              </span>
             </div>
 
             {/* Price */}

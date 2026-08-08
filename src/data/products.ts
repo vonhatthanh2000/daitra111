@@ -13,7 +13,6 @@ export const products: Product[] = [
       "https://images.unsplash.com/photo-1565117661210-fd54898de423?w=600&h=600&fit=crop&auto=format&q=80",
     badge: "Bán chạy nhất",
     rating: 4.9,
-    reviewCount: 214,
     description:
       "Matcha hạng nghi lễ tinh tuyển, xay đá từ lá tencha vụ đầu mùa. Sắc xanh ngọc rực rỡ, vị ngọt tự nhiên giàu umami và kết cấu mượt mà. Ngon nhất khi đánh với nước 70°C.",
     details: [
@@ -36,7 +35,6 @@ export const products: Product[] = [
       "https://images.unsplash.com/photo-1566373049939-704ea187ef98?w=600&h=600&fit=crop&auto=format&q=80",
     badge: "Giá tốt",
     rating: 4.7,
-    reviewCount: 389,
     description:
       "Matcha đậm vị, phù hợp làm bánh, sinh tố và latte lạnh. Màu xanh tươi giữ đẹp khi pha trộn. Được làm từ tencha thu hoạch muộn, với hương cỏ non dịu nhẹ.",
     details: [
@@ -59,7 +57,6 @@ export const products: Product[] = [
       "https://images.unsplash.com/photo-1614740109275-69b54cd90983?w=600&h=600&fit=crop&auto=format&q=80",
     badge: "Cao cấp",
     rating: 4.8,
-    reviewCount: 97,
     description:
       "Gyokuro được che bóng ba tuần trước khi thu hoạch, giúp cô đọng axit amin tạo nên vị ngọt đậm đà, khoáng đạt. Mỗi lá trà hình kim bung nở, cho nước trà xanh sâu đầy đặn.",
     details: [
@@ -81,7 +78,6 @@ export const products: Product[] = [
     image:
       "https://images.unsplash.com/photo-1611836579732-d4dd63dc5492?w=600&h=600&fit=crop&auto=format&q=80",
     rating: 4.6,
-    reviewCount: 156,
     description:
       "Tươi sáng, hương cỏ non với hậu vị sạch mát — Sencha được hấp sâu (fukamushi) để nước trà đầy hơn và ngọt hơn. Lựa chọn trà xanh hằng ngày cho người yêu sự tinh tế.",
     details: [
@@ -104,7 +100,6 @@ export const products: Product[] = [
       "https://images.unsplash.com/photo-1784751722785-5682fa3df84e?w=600&h=600&fit=crop&auto=format&q=80",
     badge: "Được yêu thích",
     rating: 4.8,
-    reviewCount: 203,
     description:
       "Sự kết hợp được yêu thích giữa gạo rang và trà xanh, vừa ấm áp vừa đánh thức tinh thần. Hương hạt bùi, ít caffeine — hoàn hảo cho buổi chiều. Thường được dùng cùng bữa ăn Nhật.",
     details: [
@@ -126,7 +121,6 @@ export const products: Product[] = [
     image:
       "https://images.unsplash.com/photo-1755685068178-4b57210ddcd4?w=600&h=600&fit=crop&auto=format&q=80",
     rating: 4.7,
-    reviewCount: 178,
     description:
       "Được rang ở nhiệt độ cao, Hojicha giảm phần lớn caffeine và có thêm hương rang, caramel đậm đà. Nước trà màu hổ phách, êm dịu, lý tưởng cho buổi tối hoặc ngày se lạnh.",
     details: [
@@ -148,7 +142,6 @@ export const products: Product[] = [
     image:
       "https://images.unsplash.com/photo-1624893464449-22a7e40de7c9?w=600&h=600&fit=crop&auto=format&q=80",
     rating: 4.9,
-    reviewCount: 132,
     description:
       "Những lá trà xanh non được cuộn tay thành viên nhỏ và ướp cùng hoa nhài tươi qua nhiều chu kỳ. Mỗi viên bung nở thành nước trà sáng trong, hương hoa và vị ngọt nhẹ.",
     details: [
@@ -171,7 +164,6 @@ export const products: Product[] = [
       "https://images.unsplash.com/photo-1704079698754-5e621edb610b?w=600&h=600&fit=crop&auto=format&q=80",
     badge: "Giới hạn",
     rating: 4.8,
-    reviewCount: 74,
     description:
       "Một trong những trà xanh danh tiếng nhất Trung Quốc: lá dẹt màu ngọc được sao chảo, tạo nên vị hạt dẻ ngọt đặc trưng. Nước trà nhẹ nhưng phức hợp, hậu vị sạch và dài.",
     details: [
