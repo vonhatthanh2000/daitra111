@@ -36,6 +36,10 @@ export default defineConfig(({ mode }) => {
       port: parseInt(process.env.PORT || "8443"),
       strictPort: true,
       watch: { ignored: ["**/.figma/**"] },
+      proxy: {
+        "/api": `http://127.0.0.1:${process.env.SERVER_PORT || "3000"}`,
+        "/uploads": `http://127.0.0.1:${process.env.SERVER_PORT || "3000"}`,
+      },
     },
     preview: {
       host: "0.0.0.0",

@@ -1,6 +1,6 @@
 import { useState, useEffect, createContext, useContext } from 'react';
 import type { CartItem, Page, Product } from './types';
-import { getStoredProducts, saveStoredProducts } from './adminStorage';
+import { api } from './api';
 import { Navbar } from './components/Navbar';
 import { CartSidebar } from './components/CartSidebar';
 import { ContactBubble } from './components/ContactBubble';
@@ -53,12 +53,17 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>(getStoredCart);
   const [cartOpen, setCartOpen] = useState(false);
-  const [products, setProducts] = useState<Product[]>(getStoredProducts);
+  const [products, setProducts] = useState<Product[]>([]);
 
   const saveProducts = (nextProducts: Product[]) => {
     setProducts(nextProducts);
-    saveStoredProducts(nextProducts);
   };
+
+  useEffect(() => {
+    api.getProducts().then(setProducts).catch((error) => {
+      console.error("Không thể tải sản phẩm:", error);
+    });
+  }, []);
 
   const navigate = (page: Page, product?: Product) => {
     if (page === 'product' && product) setSelectedProduct(product);

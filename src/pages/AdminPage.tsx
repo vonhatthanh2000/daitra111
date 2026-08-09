@@ -1,13 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../App";
-import {
-  getStoredCategories,
-  getStoredOrders,
-  getStoredQuestions,
-  saveStoredCategories,
-  saveStoredOrders,
-  saveStoredQuestions,
-} from "../adminStorage";
+import { api } from "../api";
 import { formatVnd } from "../currency";
 import type {
   AdminOrder,
@@ -169,14 +162,31 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
 
 function ProductManager() {
   const { products, saveProducts } = useApp();
-  const [categoryList, setCategoryList] = useState<string[]>(getStoredCategories);
+  const [categoryList, setCategoryList] = useState<string[]>([]);
   const [editing, setEditing] = useState<Product | null>(null);
-  const [draft, setDraft] = useState<Product>(() => ({ ...blankProduct(), category: getStoredCategories()[0] || "" }));
+  const [draft, setDraft] = useState<Product>(blankProduct);
   const [formOpen, setFormOpen] = useState(true);
   const [newCategory, setNewCategory] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState("");
   const [imageError, setImageError] = useState("");
+  const [managerError, setManagerError] = useState("");
+
+  useEffect(() => {
+    api.getCategories()
+      .then((categories) => {
+        setCategoryList(categories);
+        setDraft((current) => ({
+          ...current,
+          category: current.category || categories[0] || "",
+        }));
+      })
+      .catch((error) => {
+        setManagerError(
+          error instanceof Error ? error.message : "Không thể tải danh mục.",
+        );
+      });
+  }, []);
 
   const openNew = () => {
     setFormOpen(true);
@@ -199,20 +209,25 @@ function ProductManager() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const addCategory = () => {
+  const addCategory = async () => {
     const category = newCategory.trim();
     if (!category) return;
     if (categoryList.some((item) => item.toLocaleLowerCase() === category.toLocaleLowerCase())) {
       setCategoryError("Danh mục này đã tồn tại.");
       return;
     }
-    const nextCategories = [...categoryList, category];
-    setCategoryList(nextCategories);
-    saveStoredCategories(nextCategories);
-    setDraft({ ...draft, category });
-    setNewCategory("");
-    setAddingCategory(false);
-    setCategoryError("");
+    try {
+      const created = await api.createCategory(category);
+      setCategoryList((current) => [...current, created.name]);
+      setDraft({ ...draft, category: created.name });
+      setNewCategory("");
+      setAddingCategory(false);
+      setCategoryError("");
+    } catch (error) {
+      setCategoryError(
+        error instanceof Error ? error.message : "Không thể thêm danh mục.",
+      );
+    }
   };
 
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -246,7 +261,7 @@ function ProductManager() {
     }
   };
 
-  const save = (event: React.FormEvent) => {
+  const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!draft.name.trim() || !draft.price || !draft.weight.trim() || !draft.category) return;
 
@@ -260,14 +275,37 @@ function ProductManager() {
       details: draft.details.map((detail) => detail.trim()).filter(Boolean),
       rating: Math.max(0, Math.min(5, draft.rating)),
     };
-    saveProducts(editing ? products.map((product) => product.id === editing.id ? next : product) : [next, ...products]);
-    openNew();
+    setManagerError("");
+    try {
+      const saved = editing
+        ? await api.updateProduct(editing.id, next)
+        : await api.createProduct(next);
+      saveProducts(
+        editing
+          ? products.map((product) =>
+              product.id === editing.id ? saved : product,
+            )
+          : [saved, ...products],
+      );
+      openNew();
+    } catch (error) {
+      setManagerError(
+        error instanceof Error ? error.message : "Không thể lưu sản phẩm.",
+      );
+    }
   };
 
-  const remove = (product: Product) => {
+  const remove = async (product: Product) => {
     if (window.confirm(`Xóa sản phẩm “${product.name}”?`)) {
-      saveProducts(products.filter((item) => item.id !== product.id));
-      if (editing?.id === product.id) openNew();
+      try {
+        await api.deleteProduct(product.id);
+        saveProducts(products.filter((item) => item.id !== product.id));
+        if (editing?.id === product.id) openNew();
+      } catch (error) {
+        setManagerError(
+          error instanceof Error ? error.message : "Không thể xóa sản phẩm.",
+        );
+      }
     }
   };
 
@@ -289,6 +327,8 @@ function ProductManager() {
         <div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Sản phẩm</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{products.length} sản phẩm trong cửa hàng</p></div>
         <button onClick={openNew} className="rounded-full px-5 py-2.5 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>+ Thêm sản phẩm</button>
       </div>
+
+      {managerError && <p className="rounded-xl px-4 py-3 text-sm" style={{ background: "#fee2e2", color: "#991b1b" }}>{managerError}</p>}
 
       {formOpen && (
         <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
@@ -360,47 +400,169 @@ function ProductManager() {
 }
 
 function OrderManager() {
-  const [orders, setOrders] = useState<AdminOrder[]>(getStoredOrders);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
+  const [orderError, setOrderError] = useState("");
 
   useEffect(() => {
-    const syncOrders = () => setOrders(getStoredOrders());
-    window.addEventListener("storage", syncOrders);
-    return () => window.removeEventListener("storage", syncOrders);
+    let active = true;
+    const loadOrders = () => {
+      api.getOrders()
+        .then((nextOrders) => {
+          if (active) {
+            setOrders(nextOrders);
+            setOrderError("");
+          }
+        })
+        .catch((error) => {
+          if (active) {
+            setOrderError(
+              error instanceof Error ? error.message : "Không thể tải đơn hàng.",
+            );
+          }
+        });
+    };
+    loadOrders();
+    const interval = window.setInterval(loadOrders, 10000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
   }, []);
 
-  const persist = (next: AdminOrder[]) => { setOrders(next); saveStoredOrders(next); };
-  const updateStatus = (order: AdminOrder, status: OrderStatus) => persist(orders.map((item) => item.id === order.id ? { ...item, status, paymentStatus: status === "Hoàn tất" ? "Đã thanh toán" as PaymentStatus : item.paymentStatus } : item));
-  const updatePaymentStatus = (order: AdminOrder, paymentStatus: PaymentStatus) => persist(orders.map((item) => item.id === order.id ? { ...item, paymentStatus } : item));
-  const cancelOrder = (order: AdminOrder) => {
+  const applyUpdatedOrder = (updated: AdminOrder) => {
+    setOrders((current) =>
+      current.map((order) => (order.id === updated.id ? updated : order)),
+    );
+    setSelectedOrder((current) =>
+      current?.id === updated.id ? updated : current,
+    );
+  };
+  const updateStatus = async (order: AdminOrder, status: OrderStatus) => {
+    try {
+      applyUpdatedOrder(await api.updateOrder(order.id, { status }));
+      setOrderError("");
+    } catch (error) {
+      setOrderError(
+        error instanceof Error ? error.message : "Không thể cập nhật đơn hàng.",
+      );
+    }
+  };
+  const updatePaymentStatus = async (order: AdminOrder, paymentStatus: PaymentStatus) => {
+    try {
+      applyUpdatedOrder(await api.updateOrder(order.id, { paymentStatus }));
+      setOrderError("");
+    } catch (error) {
+      setOrderError(
+        error instanceof Error ? error.message : "Không thể cập nhật thanh toán.",
+      );
+    }
+  };
+  const cancelOrder = async (order: AdminOrder) => {
     if (order.status === "Đã hủy") return;
-    if (window.confirm(`Hủy đơn ${order.orderNumber}?`)) updateStatus(order, "Đã hủy");
+    if (window.confirm(`Hủy đơn ${order.orderNumber}?`)) {
+      await updateStatus(order, "Đã hủy");
+    }
   };
 
   return (
     <div className="space-y-6">
       <div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Quản lý đơn hàng</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{orders.length} đơn hàng · Xem thông tin, cập nhật trạng thái hoặc hủy đơn</p></div>
+      {orderError && <p className="rounded-xl px-4 py-3 text-sm" style={{ background: "#fee2e2", color: "#991b1b" }}>{orderError}</p>}
       <div className="overflow-x-auto rounded-2xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><table className="w-full min-w-[980px] text-left text-sm"><thead><tr style={{ borderBottom: "1px solid var(--border)" }}>{["Đơn hàng", "Khách hàng", "Sản phẩm", "Tổng tiền", "Trạng thái", "Thanh toán", "Ngày tạo", "Thao tác"].map((heading) => <th key={heading} className="px-4 py-4 text-xs font-semibold" style={{ color: "var(--muted-foreground)" }}>{heading}</th>)}</tr></thead><tbody>{orders.map((order) => { const statusStyle = orderStatusStyle(order.status); return <tr key={order.id} style={{ borderBottom: "1px solid var(--border)" }}><td className="px-4 py-4 font-semibold">{order.orderNumber}<div className="text-xs font-normal" style={{ color: "var(--muted-foreground)" }}>{order.phone}</div></td><td className="px-4 py-4">{order.customerName}<div className="text-xs" style={{ color: "var(--muted-foreground)" }}>{order.address || "Chưa có địa chỉ"}</div></td><td className="max-w-48 truncate px-4 py-4">{order.productSummary || "—"}</td><td className="px-4 py-4 font-semibold" style={{ color: "var(--primary)" }}>{formatVnd(order.total)}</td><td className="px-4 py-4"><select className="rounded-full border px-2 py-1.5 text-xs font-semibold" style={{ background: statusStyle.background, color: statusStyle.color, borderColor: statusStyle.border }} value={order.status} onChange={(e) => updateStatus(order, e.target.value as OrderStatus)}>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></td><td className="px-4 py-4"><select className="rounded-full border px-2 py-1.5 text-xs font-semibold" style={{ background: order.paymentStatus === "Đã thanh toán" ? "#dcfce7" : "#fef3c7", color: order.paymentStatus === "Đã thanh toán" ? "#15803d" : "#b45309", borderColor: order.paymentStatus === "Đã thanh toán" ? "#86efac" : "#fcd34d" }} value={order.paymentStatus} onChange={(e) => updatePaymentStatus(order, e.target.value as PaymentStatus)}><option>Đã thanh toán</option><option>Chưa thanh toán</option></select></td><td className="px-4 py-4 text-xs" style={{ color: "var(--muted-foreground)" }}>{formatDate(order.createdAt)}</td><td className="px-4 py-4"><div className="flex gap-2"><button onClick={() => setSelectedOrder(order)} className="rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: "var(--secondary)", color: "var(--primary)" }}>Chi tiết</button><button disabled={order.status === "Đã hủy"} onClick={() => cancelOrder(order)} className="rounded-lg px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40" style={{ background: "#fee2e2", color: "#b42318" }}>Hủy đơn</button></div></td></tr>; })}</tbody></table>{orders.length === 0 && <div className="px-6 py-16 text-center"><p className="text-3xl">📦</p><p className="mt-3 font-semibold">Chưa có đơn hàng</p><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>Đơn hàng mới từ khách hàng sẽ xuất hiện ở đây.</p></div>}</div>
-      {selectedOrder && <div className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>Chi tiết giỏ hàng</p><h3 className="mt-1 text-xl" style={{ fontFamily: "'Noto Serif', serif" }}>{selectedOrder.orderNumber}</h3><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{selectedOrder.customerName} · {selectedOrder.phone}</p></div><button onClick={() => setSelectedOrder(null)} className="rounded-full px-3 py-1.5 text-sm" style={{ background: "var(--muted)", color: "var(--muted-foreground)" }}>Đóng</button></div><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[500px] text-left text-sm"><thead><tr style={{ borderBottom: "1px solid var(--border)" }}><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Sản phẩm</th><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Đơn giá</th><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Số lượng</th><th className="px-3 py-3 text-right text-xs" style={{ color: "var(--muted-foreground)" }}>Thành tiền</th></tr></thead><tbody>{selectedOrder.items?.length ? selectedOrder.items.map((item) => <tr key={item.productId} style={{ borderBottom: "1px solid var(--border)" }}><td className="px-3 py-3 font-medium">{item.productName}</td><td className="px-3 py-3">{formatVnd(item.unitPrice)}</td><td className="px-3 py-3">{item.quantity}</td><td className="px-3 py-3 text-right font-semibold">{formatVnd(item.unitPrice * item.quantity)}</td></tr>) : <tr><td colSpan={4} className="px-3 py-5 text-sm" style={{ color: "var(--muted-foreground)" }}>{selectedOrder.productSummary || "Chưa có thông tin sản phẩm chi tiết."}</td></tr>}</tbody></table></div><div className="mt-5 ml-auto max-w-xs space-y-2 border-t pt-4 text-sm" style={{ borderColor: "var(--border)" }}><div className="flex justify-between"><span style={{ color: "var(--muted-foreground)" }}>Tạm tính</span><span>{formatVnd(selectedOrder.subtotal)}</span></div><div className="flex justify-between"><span style={{ color: "var(--muted-foreground)" }}>Phí vận chuyển</span><span style={{ color: selectedOrder.shipping === 0 ? "var(--primary)" : "inherit" }}>{selectedOrder.shipping === 0 ? "Miễn phí" : formatVnd(selectedOrder.shipping)}</span></div><div className="flex justify-between border-t pt-3 font-semibold" style={{ borderColor: "var(--border)" }}><span>Tổng cộng</span><span style={{ color: "var(--primary)" }}>{formatVnd(selectedOrder.total)}</span></div></div></div>}
+      {selectedOrder && <div className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="flex items-start justify-between gap-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent)" }}>Chi tiết giỏ hàng</p><h3 className="mt-1 text-xl" style={{ fontFamily: "'Noto Serif', serif" }}>{selectedOrder.orderNumber}</h3><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{selectedOrder.customerName} · {selectedOrder.phone}</p><div className="mt-3 rounded-xl px-4 py-3 text-sm" style={{ background: "var(--secondary)" }}><p className="text-xs font-semibold" style={{ color: "var(--primary)" }}>Địa chỉ giao hàng</p><p className="mt-1 leading-relaxed">{selectedOrder.address || "Chưa có địa chỉ giao hàng"}</p></div></div><button onClick={() => setSelectedOrder(null)} className="rounded-full px-3 py-1.5 text-sm" style={{ background: "var(--muted)", color: "var(--muted-foreground)" }}>Đóng</button></div><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[500px] text-left text-sm"><thead><tr style={{ borderBottom: "1px solid var(--border)" }}><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Sản phẩm</th><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Đơn giá</th><th className="px-3 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>Số lượng</th><th className="px-3 py-3 text-right text-xs" style={{ color: "var(--muted-foreground)" }}>Thành tiền</th></tr></thead><tbody>{selectedOrder.items?.length ? selectedOrder.items.map((item) => <tr key={item.productId} style={{ borderBottom: "1px solid var(--border)" }}><td className="px-3 py-3 font-medium">{item.productName}</td><td className="px-3 py-3">{formatVnd(item.unitPrice)}</td><td className="px-3 py-3">{item.quantity}</td><td className="px-3 py-3 text-right font-semibold">{formatVnd(item.unitPrice * item.quantity)}</td></tr>) : <tr><td colSpan={4} className="px-3 py-5 text-sm" style={{ color: "var(--muted-foreground)" }}>{selectedOrder.productSummary || "Chưa có thông tin sản phẩm chi tiết."}</td></tr>}</tbody></table></div><div className="mt-5 ml-auto max-w-xs space-y-2 border-t pt-4 text-sm" style={{ borderColor: "var(--border)" }}><div className="flex justify-between"><span style={{ color: "var(--muted-foreground)" }}>Tạm tính</span><span>{formatVnd(selectedOrder.subtotal)}</span></div><div className="flex justify-between"><span style={{ color: "var(--muted-foreground)" }}>Phí vận chuyển</span><span style={{ color: selectedOrder.shipping === 0 ? "var(--primary)" : "inherit" }}>{selectedOrder.shipping === 0 ? "Miễn phí" : formatVnd(selectedOrder.shipping)}</span></div><div className="flex justify-between border-t pt-3 font-semibold" style={{ borderColor: "var(--border)" }}><span>Tổng cộng</span><span style={{ color: "var(--primary)" }}>{formatVnd(selectedOrder.total)}</span></div></div></div>}
     </div>
   );
 }
 
 function QuestionManager() {
-  const [questions, setQuestions] = useState<UserQuestion[]>(getStoredQuestions);
+  const [questions, setQuestions] = useState<UserQuestion[]>([]);
   const [editing, setEditing] = useState<UserQuestion | null>(null);
   const [draft, setDraft] = useState<UserQuestion>(blankQuestion());
   const [formOpen, setFormOpen] = useState(false);
-  const persist = (next: UserQuestion[]) => { setQuestions(next); saveStoredQuestions(next); };
+  const [questionError, setQuestionError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadQuestions = () => {
+      api.getQuestions()
+        .then((nextQuestions) => {
+          if (active) {
+            setQuestions(nextQuestions);
+            setQuestionError("");
+          }
+        })
+        .catch((error) => {
+          if (active) {
+            setQuestionError(
+              error instanceof Error ? error.message : "Không thể tải câu hỏi.",
+            );
+          }
+        });
+    };
+    loadQuestions();
+    const interval = window.setInterval(loadQuestions, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
+
   const openEdit = (question: UserQuestion) => { setFormOpen(true); setEditing(question); setDraft(question); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const closeEditor = () => { setFormOpen(false); setEditing(null); };
-  const save = (event: React.FormEvent) => { event.preventDefault(); if (!editing || !draft.name.trim() || !draft.message.trim()) return; persist(questions.map((question) => question.id === editing.id ? draft : question)); closeEditor(); };
-  const remove = (question: UserQuestion) => { if (window.confirm("Xóa lời nhắn này?")) persist(questions.filter((item) => item.id !== question.id)); };
-  const updateStatus = (question: UserQuestion, status: QuestionStatus) => persist(questions.map((item) => item.id === question.id ? { ...item, status } : item));
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editing || !draft.name.trim() || !draft.message.trim()) return;
+    try {
+      const updated = await api.updateQuestion(editing.id, draft);
+      setQuestions((current) =>
+        current.map((question) =>
+          question.id === editing.id ? updated : question,
+        ),
+      );
+      setQuestionError("");
+      closeEditor();
+    } catch (error) {
+      setQuestionError(
+        error instanceof Error ? error.message : "Không thể lưu câu hỏi.",
+      );
+    }
+  };
+  const remove = async (question: UserQuestion) => {
+    if (!window.confirm("Xóa lời nhắn này?")) return;
+    try {
+      await api.deleteQuestion(question.id);
+      setQuestions((current) =>
+        current.filter((item) => item.id !== question.id),
+      );
+      setQuestionError("");
+    } catch (error) {
+      setQuestionError(
+        error instanceof Error ? error.message : "Không thể xóa câu hỏi.",
+      );
+    }
+  };
+  const updateStatus = async (question: UserQuestion, status: QuestionStatus) => {
+    try {
+      const updated = await api.updateQuestion(question.id, {
+        ...question,
+        status,
+      });
+      setQuestions((current) =>
+        current.map((item) => (item.id === question.id ? updated : item)),
+      );
+      setQuestionError("");
+    } catch (error) {
+      setQuestionError(
+        error instanceof Error ? error.message : "Không thể cập nhật câu hỏi.",
+      );
+    }
+  };
 
   return (
     <div className="space-y-6">
       <div><h2 className="text-2xl" style={{ fontFamily: "'Noto Serif', serif" }}>Câu hỏi người dùng</h2><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>{questions.length} lời nhắn · Xem, phản hồi hoặc cập nhật trạng thái câu hỏi</p></div>
+      {questionError && <p className="rounded-xl px-4 py-3 text-sm" style={{ background: "#fee2e2", color: "#991b1b" }}>{questionError}</p>}
       {formOpen && <form onSubmit={save} className="rounded-2xl p-6" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-semibold">Chỉnh sửa lời nhắn</h3><button type="button" onClick={closeEditor} className="text-sm" style={{ color: "var(--muted-foreground)" }}>Đóng</button></div><div className="grid gap-4 md:grid-cols-2"><Field label="Tên *"><input required className={inputClass} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field><Field label="Chủ đề"><input className={inputClass} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} /></Field><Field label="Email"><input type="email" className={inputClass} value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field><Field label="Số điện thoại"><input className={inputClass} value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} /></Field><Field label="Trạng thái"><select className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as QuestionStatus })}><option>Chưa trả lời</option><option>Đã trả lời</option></select></Field><Field label="Phản hồi của admin"><input className={inputClass} value={draft.adminReply} onChange={(e) => setDraft({ ...draft, adminReply: e.target.value })} /></Field><div className="md:col-span-2"><Field label="Lời nhắn *"><textarea required className={`${inputClass} min-h-28`} value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} /></Field></div></div><button type="submit" className="mt-5 rounded-full px-6 py-3 text-sm font-semibold text-white" style={{ background: "var(--primary)" }}>Lưu thay đổi</button></form>}
       <div className="space-y-4">{questions.map((question) => <article key={question.id} className="rounded-2xl p-5" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{question.subject || "Không có chủ đề"}</h3><select className="rounded-full border px-2 py-1 text-xs" value={question.status} onChange={(e) => updateStatus(question, e.target.value as QuestionStatus)}><option>Chưa trả lời</option><option>Đã trả lời</option></select></div><p className="mt-1 text-xs" style={{ color: "var(--muted-foreground)" }}>{question.name} · {question.email || question.phone || "Không có thông tin liên hệ"} · {formatDate(question.createdAt)}</p></div><div className="flex gap-3 text-xs"><button onClick={() => openEdit(question)} className="font-semibold" style={{ color: "var(--primary)" }}>Sửa</button><button onClick={() => remove(question)} style={{ color: "#b42318" }}>Xóa</button></div></div><p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">{question.message}</p>{question.adminReply && <div className="mt-4 rounded-xl p-3 text-sm" style={{ background: "var(--secondary)" }}><span className="font-semibold">Phản hồi: </span>{question.adminReply}</div>}</article>)}{questions.length === 0 && <div className="rounded-2xl px-6 py-16 text-center" style={{ background: "var(--card)", border: "1px solid var(--border)" }}><p className="text-3xl">💬</p><p className="mt-3 font-semibold">Chưa có câu hỏi</p><p className="mt-1 text-sm" style={{ color: "var(--muted-foreground)" }}>Lời nhắn từ trang Liên hệ sẽ xuất hiện ở đây.</p></div>}</div>
     </div>

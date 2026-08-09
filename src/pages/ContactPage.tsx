@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { addStoredQuestion } from "../adminStorage";
+import { api } from "../api";
 
 export function ContactPage() {
   const [form, setForm] = useState({
@@ -10,18 +10,24 @@ export function ContactPage() {
     message: "",
   });
   const [sent, setSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    addStoredQuestion({
-      id: `question-${Date.now()}`,
-      ...form,
-      status: "Chưa trả lời",
-      adminReply: "",
-      createdAt: new Date().toISOString(),
-    });
-    setSent(true);
-    setForm({ name: "", email: "", phone: "", subject: "", message: "" });
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      await api.createQuestion(form);
+      setSent(true);
+      setForm({ name: "", email: "", phone: "", subject: "", message: "" });
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Không thể gửi lời nhắn.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputStyle = {
@@ -126,7 +132,7 @@ export function ContactPage() {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, name: e.target.value }))
                       }
-                      placeholder="Huong Tran"
+                      placeholder="Nguyễn Văn A"
                       style={inputStyle}
                       onFocus={(e) => {
                         e.currentTarget.style.borderColor = "var(--primary)";
@@ -204,10 +210,10 @@ export function ContactPage() {
                     }}
                   >
                     <option value="">Chọn một chủ đề…</option>
-                    <option value="order">Hỏi về đơn hàng</option>
-                    <option value="product">Câu hỏi về sản phẩm</option>
-                    <option value="ban-si-dai-ly">Bán sỉ / đại lý</option>
-                    <option value="other">Khác</option>
+                    <option value="Hỏi về đơn hàng">Hỏi về đơn hàng</option>
+                    <option value="Câu hỏi về sản phẩm">Câu hỏi về sản phẩm</option>
+                    <option value="Bán sỉ / đại lý">Bán sỉ / đại lý</option>
+                    <option value="Khác">Khác</option>
                   </select>
                 </div>
                 <div className="space-y-1.5">
@@ -236,11 +242,20 @@ export function ContactPage() {
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-4 rounded-full font-medium text-sm transition-all hover:opacity-90 active:scale-98"
+                  disabled={submitting}
+                  className="w-full rounded-full py-4 text-sm font-medium transition-all hover:opacity-90 active:scale-98 disabled:cursor-wait disabled:opacity-60"
                   style={{ background: "var(--primary)", color: "#fff" }}
                 >
-                  Gửi lời nhắn
+                  {submitting ? "Đang gửi..." : "Gửi lời nhắn"}
                 </button>
+                {submitError && (
+                  <p
+                    className="rounded-xl px-3 py-2 text-sm"
+                    style={{ background: "#fee2e2", color: "#991b1b" }}
+                  >
+                    {submitError}
+                  </p>
+                )}
               </form>
             )}
           </div>

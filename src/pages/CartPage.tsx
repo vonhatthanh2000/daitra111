@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useApp } from "../App";
-import { addStoredOrder } from "../adminStorage";
+import { api } from "../api";
 import { formatVnd } from "../currency";
-import type { AdminOrder } from "../types";
 
 export function CartPage() {
   const { cart, removeFromCart, updateQty, clearCart, cartTotal, navigate } =
@@ -15,42 +14,36 @@ export function CartPage() {
   const [submittedOrderNumber, setSubmittedOrderNumber] = useState<
     string | null
   >(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const freeShippingThreshold = 1000000;
   const shipping = cartTotal >= freeShippingThreshold ? 0 : 147500;
   const total = cartTotal + shipping;
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-
-    const orderNumber = `DT-${Date.now().toString().slice(-8)}`;
-    const order: AdminOrder = {
-      id: `customer-order-${Date.now()}`,
-      orderNumber,
-      customerName: customerInfo.name.trim(),
-      email: "",
-      phone: customerInfo.phone.trim(),
-      address: customerInfo.address.trim(),
-      productSummary: cart
-        .map(({ product, quantity }) => `${product.name} × ${quantity}`)
-        .join(", "),
-      items: cart.map(({ product, quantity }) => ({
-        productId: product.id,
-        productName: product.name,
-        quantity,
-        unitPrice: product.price,
-      })),
-      subtotal: cartTotal,
-      shipping,
-      total,
-      status: "Mới",
-      paymentStatus: "Chưa thanh toán",
-      createdAt: new Date().toISOString(),
-    };
-
-    addStoredOrder(order);
-    clearCart();
-    setSubmittedOrderNumber(orderNumber);
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const order = await api.createOrder({
+        customerName: customerInfo.name.trim(),
+        phone: customerInfo.phone.trim(),
+        address: customerInfo.address.trim(),
+        items: cart.map(({ product, quantity }) => ({
+          productId: product.id,
+          quantity,
+        })),
+      });
+      clearCart();
+      setSubmittedOrderNumber(order.orderNumber);
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Không thể tạo đơn hàng.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -383,11 +376,21 @@ export function CartPage() {
 
                 <button
                   type="submit"
-                  className="w-full py-4 rounded-full font-medium text-sm transition-all hover:opacity-90 active:scale-98 mb-3"
+                  disabled={submitting}
+                  className="mb-3 w-full rounded-full py-4 text-sm font-medium transition-all hover:opacity-90 active:scale-98 disabled:cursor-wait disabled:opacity-60"
                   style={{ background: "var(--primary)", color: "#fff" }}
                 >
-                  Đặt hàng
+                  {submitting ? "Đang gửi đơn hàng..." : "Đặt hàng"}
                 </button>
+
+                {submitError && (
+                  <p
+                    className="mb-3 rounded-xl px-3 py-2 text-xs"
+                    style={{ background: "#fee2e2", color: "#991b1b" }}
+                  >
+                    {submitError}
+                  </p>
+                )}
 
                 {/* Trust */}
                 <div className="flex flex-col gap-2 mt-4">
