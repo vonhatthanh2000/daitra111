@@ -5,27 +5,98 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import multer from "multer";
 import mysql from "mysql2/promise";
+import pg from "pg";
 
 const currentFile = fileURLToPath(import.meta.url);
 const projectRoot = path.dirname(path.dirname(currentFile));
 const distDirectory = path.join(projectRoot, "dist");
 const publicDirectory = path.join(projectRoot, "public");
-const uploadDirectory = process.env.UPLOAD_DIRECTORY || path.join(publicDirectory, "uploads", "products");
+const uploadDirectory =
+  process.env.UPLOAD_DIRECTORY ||
+  path.join(publicDirectory, "uploads", "products");
 const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
 
-const pool = mysql.createPool({
+const databaseClient = (process.env.DB_CLIENT || "mysql").toLowerCase();
+if (!["postgres", "mysql"].includes(databaseClient)) {
+  throw new Error('DB_CLIENT must be either "postgres" or "mysql".');
+}
+
+const mysqlPool = mysql.createPool({
   host: process.env.MYSQL_HOST || "127.0.0.1",
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.MYSQL_USER || "dai_tin_app",
   password: process.env.MYSQL_PASSWORD || "dai_tin_app_password",
   database: process.env.MYSQL_DATABASE || "dai_tin",
+  charset: "utf8mb4",
   waitForConnections: true,
   connectionLimit: 10,
   decimalNumbers: true,
 });
 
+function postgresPlaceholderQuery(sql, values = []) {
+  let index = 0;
+  const parameters = [];
+  const text = sql.replace(/\?/g, () => {
+    const value = values[index++];
+    if (Array.isArray(value)) {
+      if (!value.length) return "NULL";
+      return value
+        .map((item) => {
+          parameters.push(item);
+          return `$${parameters.length}`;
+        })
+        .join(", ");
+    }
+    parameters.push(value);
+    return `$${parameters.length}`;
+  });
+  return { text, values: parameters };
+}
+
+function createPostgresConnection(client) {
+  async function run(sql, values = []) {
+    const isInsert = /^\s*INSERT\b/i.test(sql);
+    const needsId = isInsert && /\b(?:orders|user_questions)\b/i.test(sql);
+    const statement = needsId ? `${sql.trim()} RETURNING id` : sql;
+    const result = await client.query(
+      postgresPlaceholderQuery(statement, values),
+    );
+    if (/^\s*SELECT\b/i.test(statement)) return [result.rows];
+    return [{ affectedRows: result.rowCount, insertId: result.rows[0]?.id }];
+  }
+
+  return {
+    query: run,
+    execute: run,
+    beginTransaction: () => client.query("BEGIN"),
+    commit: () => client.query("COMMIT"),
+    // rollback: () => client.query(".ROLLBACK"),
+    release: () => client.release(),
+  };
+}
+
+const postgresPool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  host: process.env.POSTGRES_HOST || "127.0.0.1",
+  port: Number(process.env.POSTGRES_PORT || 5432),
+  user: process.env.POSTGRES_USER || "dai_tin_app",
+  password: process.env.POSTGRES_PASSWORD || "dai_tin_app_password",
+  database: process.env.POSTGRES_DATABASE || "dai_tin",
+  max: 10,
+});
+
+const pool =
+  databaseClient === "mysql"
+    ? mysqlPool
+    : {
+        ...createPostgresConnection(postgresPool),
+        async getConnection() {
+          return createPostgresConnection(await postgresPool.connect());
+        },
+      };
+
 const orderStatusToDatabase = {
-  "Mới": "new",
+  Mới: "new",
   "Đang xử lý": "processing",
   "Đang giao": "shipping",
   "Hoàn tất": "completed",
@@ -43,7 +114,10 @@ const questionStatusToDatabase = {
   "Đã trả lời": "answered",
 };
 const questionStatusFromDatabase = Object.fromEntries(
-  Object.entries(questionStatusToDatabase).map(([label, value]) => [value, label]),
+  Object.entries(questionStatusToDatabase).map(([label, value]) => [
+    value,
+    label,
+  ]),
 );
 const questionSubjectLabels = {
   order: "Hỏi về đơn hàng",
@@ -71,14 +145,16 @@ function asyncRoute(handler) {
 }
 
 function slugify(value) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || `danh-muc-${Date.now()}`;
+  return (
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || `danh-muc-${Date.now()}`
+  );
 }
 
 function parseDetails(value) {
@@ -98,7 +174,8 @@ function mapProduct(row) {
     name: row.name,
     subtitle: row.subtitle,
     price: Number(row.price),
-    originalPrice: row.original_price == null ? undefined : Number(row.original_price),
+    originalPrice:
+      row.original_price == null ? undefined : Number(row.original_price),
     category: row.category_name,
     weight: row.weight,
     image: row.image_url,
@@ -158,7 +235,9 @@ const productSelect = `
 `;
 
 async function getProductById(id) {
-  const [rows] = await pool.execute(`${productSelect} AND p.id = ? LIMIT 1`, [id]);
+  const [rows] = await pool.execute(`${productSelect} AND p.id = ? LIMIT 1`, [
+    id,
+  ]);
   return rows[0] ? mapProduct(rows[0]) : null;
 }
 
@@ -208,7 +287,9 @@ function validateProduct(body) {
 app.get(
   "/api/products",
   asyncRoute(async (_request, response) => {
-    const [rows] = await pool.query(`${productSelect} ORDER BY p.created_at DESC`);
+    const [rows] = await pool.query(
+      `${productSelect} ORDER BY p.created_at DESC`,
+    );
     response.json(rows.map(mapProduct));
   }),
 );
@@ -309,7 +390,7 @@ app.post(
         [slugify(name), name],
       );
     } catch (error) {
-      if (error.code === "ER_DUP_ENTRY") {
+      if (error.code === "ER_DUP_ENTRY" || error.code === "23505") {
         throw httpError(409, "Danh mục này đã tồn tại.");
       }
       throw error;
@@ -384,7 +465,9 @@ app.post(
     const customerName = String(request.body.customerName || "").trim();
     const phone = String(request.body.phone || "").trim();
     const address = String(request.body.address || "").trim();
-    const requestedItems = Array.isArray(request.body.items) ? request.body.items : [];
+    const requestedItems = Array.isArray(request.body.items)
+      ? request.body.items
+      : [];
     if (!customerName || !phone || !address || !requestedItems.length) {
       throw httpError(400, "Vui lòng nhập đủ thông tin nhận hàng và sản phẩm.");
     }
@@ -408,7 +491,10 @@ app.post(
         [productIds],
       );
       if (productRows.length !== productIds.length) {
-        throw httpError(409, "Có sản phẩm không còn bán. Vui lòng tải lại giỏ hàng.");
+        throw httpError(
+          409,
+          "Có sản phẩm không còn bán. Vui lòng tải lại giỏ hàng.",
+        );
       }
 
       const items = productRows.map((product) => ({
@@ -480,7 +566,8 @@ app.patch(
     }
     if (request.body.paymentStatus !== undefined) {
       const paymentStatus = paymentStatusToDatabase[request.body.paymentStatus];
-      if (!paymentStatus) throw httpError(400, "Trạng thái thanh toán không hợp lệ.");
+      if (!paymentStatus)
+        throw httpError(400, "Trạng thái thanh toán không hợp lệ.");
       updates.push("payment_status = ?");
       values.push(paymentStatus);
     }
@@ -513,7 +600,8 @@ app.post(
     const phone = String(request.body.phone || "").trim() || null;
     const subject = localizeQuestionSubject(request.body.subject) || null;
     const message = String(request.body.message || "").trim();
-    if (!name || !message) throw httpError(400, "Vui lòng nhập tên và lời nhắn.");
+    if (!name || !message)
+      throw httpError(400, "Vui lòng nhập tên và lời nhắn.");
     const [result] = await pool.execute(
       `INSERT INTO user_questions (name, email, phone, subject, message)
        VALUES (?, ?, ?, ?, ?)`,
@@ -566,9 +654,10 @@ app.put(
 app.delete(
   "/api/questions/:id",
   asyncRoute(async (request, response) => {
-    const [result] = await pool.execute("DELETE FROM user_questions WHERE id = ?", [
-      request.params.id,
-    ]);
+    const [result] = await pool.execute(
+      "DELETE FROM user_questions WHERE id = ?",
+      [request.params.id],
+    );
     if (!result.affectedRows) throw httpError(404, "Không tìm thấy câu hỏi.");
     response.json({ success: true });
   }),
@@ -578,7 +667,11 @@ app.get(
   "/api/health",
   asyncRoute(async (_request, response) => {
     await pool.query("SELECT 1");
-    response.json({ status: "ok", database: "connected" });
+    response.json({
+      status: "ok",
+      database: databaseClient,
+      connection: "connected",
+    });
   }),
 );
 
@@ -607,7 +700,9 @@ app.use((request, response, next) => {
 
 app.use((error, _request, response, _next) => {
   if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
-    response.status(413).json({ error: "Ảnh phải có dung lượng không quá 5MB." });
+    response
+      .status(413)
+      .json({ error: "Ảnh phải có dung lượng không quá 5MB." });
     return;
   }
   if (error.code === "ER_DUP_ENTRY") {
