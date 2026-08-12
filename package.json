@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "dev": "RAYON_NUM_THREADS=1 vite --host 0.0.0.0",
+    "build": "RAYON_NUM_THREADS=1 vite build",
     "start": "node --env-file-if-exists=infrastructure/.env server/index.mjs",
     "server:dev": "node --watch --env-file-if-exists=infrastructure/.env server/index.mjs",
     "preview": "vite preview",
