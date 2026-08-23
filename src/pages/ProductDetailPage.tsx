@@ -228,7 +228,7 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
             {/* Trust strips */}
             <div className="flex flex-wrap gap-3 pt-1">
               {[
-                "🚚 Miễn phí giao hàng cho đơn từ 1.000.000 ₫",
+                "🚚 Miễn phí giao hàng toàn quốc",
                 "🌿 Nguồn trà rõ ràng, minh bạch",
               ].map((t) => (
                 <span

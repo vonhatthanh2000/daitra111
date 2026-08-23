@@ -182,7 +182,7 @@ export function CartSidebar() {
               }}
             >
               <span>🚚</span>
-              <span>Miễn phí giao hàng toàn quốc cho đơn từ 1.000.000 ₫</span>
+              <span>Miễn phí giao hàng toàn quốc</span>
             </div>
 
             <div className="flex items-center justify-between">

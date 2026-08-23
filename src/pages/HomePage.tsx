@@ -150,7 +150,7 @@ export function HomePage() {
               {
                 icon: "🚚",
                 title: "Miễn phí giao hàng toàn quốc",
-                body: "Cho đơn hàng từ 1.000.000 ₫",
+                body: "Áp dụng cho mọi đơn hàng",
               },
               {
                 icon: "🌿",
@@ -417,7 +417,7 @@ export function HomePage() {
         }}
       >
         <div className="max-w-7xl mx-auto px-6">
-          <div className="grid md:grid-cols-4 gap-8 mb-10">
+          <div className="grid gap-8 mb-10 md:grid-cols-5">
             <div className="md:col-span-2">
               <div className="flex items-center gap-2.5 mb-3">
                 <span
@@ -462,13 +462,29 @@ export function HomePage() {
                 </ul>
               </div>
             ))}
+            <div>
+              <h4 className="mb-3 text-sm font-semibold text-white">
+                Thông tin liên hệ
+              </h4>
+              <div className="space-y-3 text-sm">
+                <a
+                  href="tel:0909270987"
+                  className="flex items-start gap-2.5 transition-colors hover:text-white"
+                >
+                  <span aria-hidden="true">📞</span>
+                  <span>0909.270.987</span>
+                </a>
+                <p className="flex items-start gap-2.5 leading-relaxed">
+                  <span aria-hidden="true">📍</span>
+                  <span>10 Lý Tự Trọng, Phường Cao Lãnh, Tỉnh Đồng Tháp</span>
+                </p>
+              </div>
+            </div>
           </div>
           <div
             className="flex flex-col md:flex-row items-center justify-between pt-6 text-xs gap-2"
             style={{ borderTop: "1px solid rgba(255,255,255,0.1)" }}
-          >
-            <p>Được làm bằng 🍵 và sự tận tâm.</p>
-          </div>
+          ></div>
         </div>
       </footer>
     </div>

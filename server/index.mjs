@@ -508,8 +508,8 @@ app.post(
         (sum, item) => sum + item.unitPrice * item.quantity,
         0,
       );
-      const shipping = subtotal >= 1000000 ? 0 : 147500;
-      const total = subtotal + shipping;
+      const shipping = 0;
+      const total = subtotal;
       const orderNumber = `DT-${Date.now().toString().slice(-8)}-${crypto
         .randomBytes(2)
         .toString("hex")

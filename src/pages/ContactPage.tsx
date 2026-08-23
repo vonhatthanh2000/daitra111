@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
+import contactBanner from "../public/banner.webp";
+import zaloLogo from "../public/zalo.png";
 
 export function ContactPage() {
   const [form, setForm] = useState({
@@ -50,9 +52,20 @@ export function ContactPage() {
         className="py-20 text-center"
         style={{ background: "var(--secondary)" }}
       >
-        <div className="max-w-2xl mx-auto px-6">
+        <div className="mx-auto px-6">
+          <img
+            src={contactBanner}
+            alt="Đại Tín 111 – Trà sạch từ tâm, hương vị từ tín – 0909.270.987"
+            className="mx-auto block h-auto w-9/10 rounded-2xl shadow-sm"
+          />
+        </div>
+      </section>
+
+      {/* Content */}
+      <section className="max-w-6xl mx-auto px-6 py-20">
+        <div className="mb-12 text-center">
           <span
-            className="inline-block text-xs font-semibold uppercase tracking-widest mb-4 px-3 py-1.5 rounded-full"
+            className="mb-4 inline-block rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-widest"
             style={{
               background: "var(--primary)",
               color: "#fff",
@@ -71,17 +84,13 @@ export function ContactPage() {
             Chúng tôi rất mong được lắng nghe bạn.
           </h1>
           <p
-            className="text-sm leading-relaxed"
+            className="mx-auto max-w-2xl text-sm leading-relaxed"
             style={{ color: "var(--muted-foreground)" }}
           >
-            Bạn có câu hỏi về trà, đơn hàng hoặc chỉ muốn trò chuyện? Chúng tôi
-            sẽ phản hồi trong một ngày làm việc.
+            Bạn có câu hỏi về trà, đơn hàng hoặc chỉ muốn trò chuyện? Để lại
+            thông tin và chúng tôi sẽ phản hồi.
           </p>
         </div>
-      </section>
-
-      {/* Content */}
-      <section className="max-w-6xl mx-auto px-6 py-20">
         <div className="grid md:grid-cols-5 gap-12">
           {/* Form */}
           <div className="md:col-span-3">
@@ -178,7 +187,7 @@ export function ContactPage() {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, phone: e.target.value }))
                       }
-                      placeholder="0909 270 987"
+                      placeholder="0909.270.987"
                       style={inputStyle}
                       onFocus={(e) => {
                         e.currentTarget.style.borderColor = "var(--primary)";
@@ -211,7 +220,9 @@ export function ContactPage() {
                   >
                     <option value="">Chọn một chủ đề…</option>
                     <option value="Hỏi về đơn hàng">Hỏi về đơn hàng</option>
-                    <option value="Câu hỏi về sản phẩm">Câu hỏi về sản phẩm</option>
+                    <option value="Câu hỏi về sản phẩm">
+                      Câu hỏi về sản phẩm
+                    </option>
                     <option value="Bán sỉ / đại lý">Bán sỉ / đại lý</option>
                     <option value="Khác">Khác</option>
                   </select>
@@ -263,114 +274,82 @@ export function ContactPage() {
           {/* Info sidebar */}
           <div className="md:col-span-2 space-y-6">
             <div
-              className="p-6 rounded-2xl space-y-5"
+              className="rounded-2xl p-6"
               style={{
                 background: "var(--card)",
                 border: "1px solid var(--border)",
               }}
             >
-              {[
-                {
-                  icon: "📞",
-                  title: "Gọi cho chúng tôi",
-                  lines: ["0909270987", "Nhắn tin qua Zalo", "7:00–20:00"],
-                },
-                {
-                  icon: "📍",
-                  title: "Địa chỉ",
-                  lines: [
-                    "10 Lý Tự Trọng",
-                    "Phường 1, thành phố Cao Lãnh, Đồng Tháp",
-                  ],
-                },
-              ].map(({ icon, title, lines }) => (
-                <div key={title} className="flex gap-3">
-                  <span className="text-xl mt-0.5">{icon}</span>
-                  <div>
-                    <p className="text-sm font-semibold mb-1">{title}</p>
-                    {lines.map((l) => (
+              <div className="space-y-4">
+                <div
+                  className="rounded-2xl border p-5"
+                  style={{
+                    background: "var(--secondary)",
+                    borderColor: "rgba(74, 124, 89, 0.35)",
+                  }}
+                >
+                  <div className="flex gap-3">
+                    <span className="mt-0.5 text-xl" aria-hidden="true">
+                      📞
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="mb-2 text-sm font-semibold">
+                        Gọi cho chúng tôi
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <a
+                          href="tel:0909270987"
+                          className="text-lg font-bold hover:underline"
+                          style={{ color: "var(--primary)" }}
+                        >
+                          0909.270.987
+                        </a>
+                        <a
+                          href="https://zalo.me/0909270987"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2"
+                          style={{ outlineColor: "#0068ff" }}
+                          aria-label="Nhắn Zalo đến số 0909.270.987"
+                        >
+                          <img
+                            src={zaloLogo}
+                            alt=""
+                            className="h-9 w-9 rounded-full object-contain"
+                          />
+                        </a>
+                      </div>
                       <p
-                        key={l}
-                        className="text-xs"
+                        className="mt-1.5 text-xs"
                         style={{ color: "var(--muted-foreground)" }}
                       >
-                        {l}
+                        7:00–20:00
                       </p>
-                    ))}
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
 
-            <div
-              className="hidden"
-              style={{
-                background: "var(--secondary)",
-                border: "1px solid var(--border)",
-              }}
-            >
-              <h3
-                className="mb-5 text-xl"
-                style={{ fontFamily: "'Noto Serif', serif" }}
-              >
-                Thông tin giao hàng
-              </h3>
-              <div className="space-y-5 text-xs leading-relaxed">
-                <div>
-                  <h4 className="mb-1 font-semibold">Khu vực giao hàng</h4>
-                  <p style={{ color: "var(--muted-foreground)" }}>
-                    Đại Tín 111 nhận giao hàng trên toàn quốc thông qua các đơn
-                    vị vận chuyển uy tín, đảm bảo sản phẩm được đóng gói cẩn
-                    thận và đến tay khách hàng an toàn.
-                  </p>
-                </div>
-                <div>
-                  <h4 className="mb-1 font-semibold">Phí vận chuyển</h4>
-                  <p style={{ color: "var(--muted-foreground)" }}>
-                    Phí vận chuyển được tính theo khu vực giao hàng và trọng
-                    lượng đơn hàng.
-                  </p>
-                  <p
-                    className="mt-1"
-                    style={{ color: "var(--muted-foreground)" }}
-                  >
-                    Mức phí sẽ được hiển thị khi khách hàng tiến hành đặt hàng
-                    hoặc được nhân viên thông báo trước khi xác nhận đơn.
-                  </p>
-                </div>
-                <div>
-                  <h4 className="mb-1 font-semibold">Miễn phí giao hàng</h4>
-                  <p style={{ color: "var(--muted-foreground)" }}>
-                    Đại Tín 111 áp dụng miễn phí vận chuyển đối với các đơn hàng
-                    từ 1 triệu đồng, áp dụng theo từng chương trình hoặc khu vực
-                    giao hàng.
-                  </p>
-                </div>
-                <div>
-                  <h4 className="mb-1 font-semibold">Thời gian giao hàng</h4>
-                  <p style={{ color: "var(--muted-foreground)" }}>
-                    Khu vực nội thành: 1–2 ngày làm việc.
-                    <br />
-                    Các tỉnh thành khác: 2–5 ngày làm việc, tùy địa điểm và đơn
-                    vị vận chuyển.
-                  </p>
-                </div>
-                <div>
-                  <h4 className="mb-1 font-semibold">Kiểm tra hàng</h4>
-                  <p style={{ color: "var(--muted-foreground)" }}>
-                    Quý khách vui lòng kiểm tra tình trạng sản phẩm ngay khi
-                    nhận hàng. Nếu phát hiện sản phẩm bị hư hỏng do quá trình
-                    vận chuyển hoặc giao sai đơn, vui lòng liên hệ với Đại Tín
-                    111 để được hỗ trợ nhanh chóng.
-                  </p>
-                  <p
-                    className="mt-2"
-                    style={{ color: "var(--muted-foreground)" }}
-                  >
-                    Đại Tín 111 luôn cam kết mang đến sản phẩm chất lượng, đóng
-                    gói cẩn thận và giao hàng đúng hẹn nhằm mang lại trải nghiệm
-                    mua sắm tốt nhất cho khách hàng.
-                  </p>
+                <div
+                  className="rounded-2xl border p-5"
+                  style={{
+                    background: "var(--secondary)",
+                    borderColor: "rgba(74, 124, 89, 0.35)",
+                  }}
+                >
+                  <div className="flex gap-3">
+                    <span className="mt-0.5 text-xl" aria-hidden="true">
+                      📍
+                    </span>
+                    <div>
+                      <p className="mb-2 text-sm font-semibold">Địa chỉ</p>
+                      <p
+                        className="text-base font-bold leading-relaxed"
+                        style={{ color: "var(--primary)" }}
+                      >
+                        10 Lý Tự Trọng, Phường Cao Lãnh, Tỉnh Đồng Tháp.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -431,12 +410,8 @@ export function ContactPage() {
             >
               <h4 className="mb-1 font-semibold">Phí vận chuyển</h4>
               <p style={{ color: "var(--muted-foreground)" }}>
-                Phí vận chuyển được tính theo khu vực giao hàng và trọng lượng
-                đơn hàng.
-              </p>
-              <p className="mt-1" style={{ color: "var(--muted-foreground)" }}>
-                Mức phí sẽ được hiển thị khi khách hàng tiến hành đặt hàng hoặc
-                được nhân viên thông báo trước khi xác nhận đơn.
+                Đại Tín 111 miễn phí vận chuyển cho tất cả đơn hàng trên toàn
+                quốc.
               </p>
             </div>
             <div
@@ -448,9 +423,8 @@ export function ContactPage() {
             >
               <h4 className="mb-1 font-semibold">Miễn phí giao hàng</h4>
               <p style={{ color: "var(--muted-foreground)" }}>
-                Đại Tín 111 áp dụng miễn phí vận chuyển đối với các đơn hàng từ
-                1 triệu đồng, áp dụng theo từng chương trình hoặc khu vực giao
-                hàng.
+                Chính sách miễn phí giao hàng được áp dụng không giới hạn giá
+                trị đơn hàng hoặc khu vực giao hàng.
               </p>
             </div>
             <div

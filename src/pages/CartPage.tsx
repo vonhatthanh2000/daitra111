@@ -17,9 +17,7 @@ export function CartPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
-  const freeShippingThreshold = 1000000;
-  const shipping = cartTotal >= freeShippingThreshold ? 0 : 147500;
-  const total = cartTotal + shipping;
+  const total = cartTotal;
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -285,7 +283,7 @@ export function CartPage() {
                             phone: e.target.value,
                           }))
                         }
-                        placeholder="0909 270 987"
+                        placeholder="0909.270.987"
                         className="w-full rounded-xl border px-3.5 py-3 text-sm outline-none transition-colors focus:border-[var(--primary)]"
                         style={{
                           background: "var(--background)",
@@ -340,22 +338,11 @@ export function CartPage() {
                     </span>
                     <span
                       className="font-medium"
-                      style={{
-                        color: shipping === 0 ? "var(--primary)" : "inherit",
-                      }}
+                      style={{ color: "var(--primary)" }}
                     >
-                      {shipping === 0 ? "Miễn phí 🎉" : formatVnd(shipping)}
+                      Miễn phí 🎉
                     </span>
                   </div>
-                  {shipping > 0 && (
-                    <p
-                      className="text-xs"
-                      style={{ color: "var(--muted-foreground)" }}
-                    >
-                      Thêm {formatVnd(freeShippingThreshold - cartTotal)} để
-                      được miễn phí giao hàng
-                    </p>
-                  )}
                 </div>
 
                 <div
@@ -395,7 +382,7 @@ export function CartPage() {
                 {/* Trust */}
                 <div className="flex flex-col gap-2 mt-4">
                   {[
-                    "🚚 Miễn phí giao hàng cho đơn từ 1.000.000 ₫",
+                    "🚚 Miễn phí giao hàng toàn quốc ",
                     "🌿 Nguồn trà rõ ràng, minh bạch",
                   ].map((t) => (
                     <p
