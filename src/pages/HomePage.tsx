@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../App";
+import { api } from "../api";
 import { ProductCard } from "../components/ProductCard";
 import type { Category } from "../types";
 
@@ -8,16 +9,54 @@ export function HomePage() {
   const [activeCategory, setActiveCategory] = useState<Category>(
     "Tất cả" as Category,
   );
+  const [categoryList, setCategoryList] = useState<Category[]>([]);
+  const categoryBannerTrackRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    api
+      .getCategories()
+      .then((categories) => setCategoryList(categories))
+      .catch((error) => {
+        console.error("Không thể tải danh mục:", error);
+      });
+  }, []);
+
+  const productCategories = [
+    ...new Set(products.map((product) => product.category)),
+  ];
   const categories: Category[] = [
     "Tất cả",
-    ...new Set(products.map((product) => product.category)),
+    ...(categoryList.length > 0 ? categoryList : productCategories),
   ];
   const featuredProducts = products.filter((p) => p.isFeatured);
   const filteredProducts =
     activeCategory === ("Tất cả" as Category)
       ? products
       : products.filter((p) => p.category === activeCategory);
+
+  const moveCategoryBanner = (direction: "previous" | "next") => {
+    const track = categoryBannerTrackRef.current;
+    if (!track) return;
+
+    const animation = track.getAnimations()[0];
+    if (animation) {
+      const duration = 32000;
+      const categoryStep = duration / 4;
+      const currentTime = Number(animation.currentTime || 0);
+      const delta = direction === "next" ? -categoryStep : categoryStep;
+      animation.currentTime = (currentTime + delta + duration) % duration;
+      return;
+    }
+
+    const firstCard = track.querySelector<HTMLElement>("button");
+    track.parentElement?.scrollBy({
+      left:
+        direction === "next"
+          ? (firstCard?.offsetWidth || 320) + 20
+          : -((firstCard?.offsetWidth || 320) + 20),
+      behavior: "smooth",
+    });
+  };
 
   return (
     <div>
@@ -216,64 +255,100 @@ export function HomePage() {
         className="relative overflow-hidden py-20"
         style={{ background: "var(--secondary)" }}
       >
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid md:grid-cols-3 gap-5">
-            {[
-              {
-                title: "Bột Matcha",
-                desc: "Từ hạng nghi lễ đến dùng làm bánh",
-                img: "https://images.unsplash.com/photo-1566373049939-704ea187ef98?w=600&h=400&fit=crop&auto=format&q=80",
-                cat: "Bột Matcha" as Category,
-              },
-              {
-                title: "Trà lá",
-                desc: "Gyokuro, Sencha và nhiều hơn nữa",
-                img: "https://images.unsplash.com/photo-1614740109275-69b54cd90983?w=600&h=400&fit=crop&auto=format&q=80",
-                cat: "Trà lá" as Category,
-              },
-              {
-                title: "Trà phối",
-                desc: "Genmaicha, Hojicha và hoa nhài",
-                img: "https://images.unsplash.com/photo-1784751722785-5682fa3df84e?w=600&h=400&fit=crop&auto=format&q=80",
-                cat: "Trà phối" as Category,
-              },
-            ].map(({ title, desc, img, cat }) => (
-              <button
-                key={title}
-                onClick={() => {
-                  setActiveCategory(cat);
-                  document
-                    .getElementById("browse")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                }}
-                className="group relative overflow-hidden rounded-2xl text-left transition-all hover:-translate-y-1 hover:shadow-xl"
-                style={{ aspectRatio: "4/3", background: "#c8dcbc" }}
+        <div className="category-banner-marquee">
+          <div ref={categoryBannerTrackRef} className="category-banner-track">
+            {[false, true].map((isDuplicate) => (
+              <div
+                key={isDuplicate ? "duplicate" : "primary"}
+                className="category-banner-group"
+                aria-hidden={isDuplicate || undefined}
               >
-                <img
-                  src={img}
-                  alt={title}
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background:
-                      "linear-gradient(to top, rgba(26,46,26,0.7) 0%, rgba(26,46,26,0.1) 60%)",
-                  }}
-                />
-                <div className="absolute bottom-0 left-0 p-5 text-white">
-                  <h3
-                    className="text-lg font-semibold"
-                    style={{ fontFamily: "'Noto Serif', serif" }}
+                {[
+                  {
+                    title: "Trà Thái Nguyên",
+                    desc: "Trà xanh đậm vị, thơm cốm và hậu ngọt đặc trưng",
+                    img: "https://images.unsplash.com/photo-1611836579732-d4dd63dc5492?w=700&h=525&fit=crop&auto=format&q=85",
+                    cat: "Trà Thái Nguyên" as Category,
+                  },
+                  {
+                    title: "SET QUÀ TẶNG / HỘP TRÀ",
+                    desc: "Món quà trà chỉn chu cho người thân và đối tác",
+                    img: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=700&h=525&fit=crop&auto=format&q=85",
+                    cat: "SET QUÀ TẶNG / HỘP TRÀ" as Category,
+                  },
+                  {
+                    title: "Dòng trà hương",
+                    desc: "Hương sen, nhài thanh nhã hòa cùng vị trà tinh tuyển",
+                    img: "https://images.unsplash.com/photo-1624893464449-22a7e40de7c9?w=700&h=525&fit=crop&auto=format&q=85",
+                    cat: "Dòng trà hương" as Category,
+                  },
+                  {
+                    title: "Trà Oolong",
+                    desc: "Hương hoa tự nhiên, vị êm dịu và hậu ngọt sâu",
+                    img: "https://images.unsplash.com/photo-1704079698754-5e621edb610b?w=700&h=525&fit=crop&auto=format&q=85",
+                    cat: "Trà Oolong" as Category,
+                  },
+                ].map(({ title, desc, img, cat }) => (
+                  <button
+                    key={title}
+                    type="button"
+                    tabIndex={isDuplicate ? -1 : undefined}
+                    onClick={() => {
+                      setActiveCategory(cat);
+                      document
+                        .getElementById("browse")
+                        ?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className="group relative w-[78vw] shrink-0 overflow-hidden rounded-2xl text-left transition-all hover:-translate-y-1 hover:shadow-xl sm:w-80 lg:w-[22rem]"
+                    style={{ aspectRatio: "4/3", background: "#c8dcbc" }}
                   >
-                    {title}
-                  </h3>
-                  <p className="text-sm opacity-80">{desc}</p>
-                </div>
-              </button>
+                    <img
+                      src={img}
+                      alt={title}
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          "linear-gradient(to top, rgba(26,46,26,0.78) 0%, rgba(26,46,26,0.08) 68%)",
+                      }}
+                    />
+                    <div className="absolute bottom-0 left-0 p-5 text-white">
+                      <h3
+                        className="text-lg font-semibold"
+                        style={{ fontFamily: "'Noto Serif', serif" }}
+                      >
+                        {title}
+                      </h3>
+                      <p className="mt-1 text-sm leading-relaxed opacity-85">
+                        {desc}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => moveCategoryBanner("previous")}
+          className="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-2xl font-medium shadow-lg transition-transform hover:scale-105 md:left-6"
+          style={{ background: "rgba(255,255,255,0.94)", color: "var(--primary)" }}
+          aria-label="Xem danh mục trước"
+        >
+          &lt;
+        </button>
+        <button
+          type="button"
+          onClick={() => moveCategoryBanner("next")}
+          className="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-2xl font-medium shadow-lg transition-transform hover:scale-105 md:right-6"
+          style={{ background: "rgba(255,255,255,0.94)", color: "var(--primary)" }}
+          aria-label="Xem danh mục tiếp theo"
+        >
+          &gt;
+        </button>
       </section>
 
       {/* ── Browse / Filter ───────────────────────────────── */}
@@ -295,12 +370,16 @@ export function HomePage() {
           </div>
 
           {/* Category filters */}
-          <div className="flex flex-wrap gap-2 md:ml-auto">
+          <div
+            className="flex flex-wrap gap-2 md:ml-auto md:justify-end"
+            aria-label="Lọc sản phẩm theo danh mục"
+          >
             {categories.map((cat) => (
               <button
                 key={cat}
+                type="button"
                 onClick={() => setActiveCategory(cat)}
-                className="px-4 py-2 rounded-full text-sm font-medium transition-all duration-200"
+                className="rounded-full px-4 py-2 text-sm font-medium transition-all duration-200"
                 style={{
                   background:
                     activeCategory === cat ? "var(--primary)" : "var(--card)",
@@ -435,7 +514,12 @@ export function HomePage() {
             {[
               {
                 heading: "Mua sắm",
-                links: ["Bột Matcha", "Trà lá", "Trà phối", "Hộp quà"],
+                links: [
+                  "Trà Thái Nguyên",
+                  "SET QUÀ TẶNG / HỘP TRÀ",
+                  "Dòng trà hương",
+                  "Trà Oolong",
+                ],
               },
               {
                 heading: "Về Dai Tin 111",

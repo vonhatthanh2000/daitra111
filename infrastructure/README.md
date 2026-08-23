@@ -30,6 +30,8 @@ in this order:
 
 1. `postgres/migrations/001_initial_schema.sql`
 2. `postgres/migrations/002_seed_catalog.sql`
+3. `postgres/migrations/003_update_default_categories.sql`
+4. `postgres/migrations/004_add_product_display_order.sql`
 
 Run the catalog seed only once: it inserts the initial categories and products
 and will conflict with an already-seeded catalog if run again.
@@ -120,11 +122,19 @@ Uploaded images are saved to `public/uploads/products/` by default. Set
 
 Docker only executes `/docker-entrypoint-initdb.d` when it creates a new data
 volume. If a migration is added later, apply that migration manually or recreate
-the volume after backing up important data. For example, migration 003 can be
-applied to an existing local volume with:
+the volume after backing up important data. Apply the category update to an
+existing local volume with:
 
 ```bash
 docker compose --env-file infrastructure/.env \
   -f infrastructure/docker-compose.yml exec -T mysql \
-  sh -lc 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < /docker-entrypoint-initdb.d/003_remove_product_review_count.sql'
+  sh -lc 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < /docker-entrypoint-initdb.d/005_update_default_categories.sql'
+```
+
+Then add the editable product display order:
+
+```bash
+docker compose --env-file infrastructure/.env \
+  -f infrastructure/docker-compose.yml exec -T mysql \
+  sh -lc 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < /docker-entrypoint-initdb.d/006_add_product_display_order.sql'
 ```

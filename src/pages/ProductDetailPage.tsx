@@ -25,6 +25,13 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
     { length: 5 },
     (_, i) => i < Math.floor(product.rating),
   );
+  const discountPercent =
+    product.originalPrice && product.originalPrice > product.price
+      ? Math.round(
+          ((product.originalPrice - product.price) / product.originalPrice) *
+            100,
+        )
+      : 0;
 
   const handleAdd = () => {
     addToCart(product, qty);
@@ -122,7 +129,7 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
             </div>
 
             {/* Price */}
-            <div className="flex items-baseline gap-3">
+            <div className="flex flex-wrap items-baseline gap-3">
               <span
                 className="text-3xl font-bold"
                 style={{
@@ -146,6 +153,14 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
               >
                 / {product.weight}
               </span>
+              {discountPercent > 0 && (
+                <span
+                  className="rounded-full px-3 py-1 text-xs font-semibold"
+                  style={{ background: "#fee2e2", color: "#b42318" }}
+                >
+                  Giảm giá {discountPercent}%
+                </span>
+              )}
             </div>
 
             {/* Description */}
@@ -225,22 +240,43 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
               </button>
             </div>
 
-            {/* Trust strips */}
-            <div className="flex flex-wrap gap-3 pt-1">
+            {/* Shopping benefits */}
+            <div className="grid grid-cols-2 gap-3 pt-1">
               {[
-                "🚚 Miễn phí giao hàng toàn quốc",
-                "🌿 Nguồn trà rõ ràng, minh bạch",
-              ].map((t) => (
-                <span
-                  key={t}
-                  className="text-xs px-3 py-1.5 rounded-full"
+                {
+                  icon: "🚚",
+                  title: "Giao hàng miễn phí",
+                },
+                {
+                  icon: "🎁",
+                  title: "Giảm giá lần mua sau",
+                },
+                {
+                  icon: "📦",
+                  title: "Giao hàng toàn quốc",
+                },
+                {
+                  icon: "💬",
+                  title: "Tư vấn 24/7",
+                },
+              ].map(({ icon, title }) => (
+                <div
+                  key={title}
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-2"
                   style={{
                     background: "var(--secondary)",
-                    color: "var(--muted-foreground)",
+                    border: "1px solid var(--border)",
                   }}
                 >
-                  {t}
-                </span>
+                  <span
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm"
+                    style={{ background: "rgba(255,255,255,0.72)" }}
+                    aria-hidden="true"
+                  >
+                    {icon}
+                  </span>
+                  <p className="text-xs font-semibold leading-snug">{title}</p>
+                </div>
               ))}
             </div>
           </div>

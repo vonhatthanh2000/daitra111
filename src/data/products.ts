@@ -3,6 +3,7 @@ import type { Product } from "../types";
 export const products: Product[] = [
   {
     id: "ceremonial-matcha-30g",
+    displayOrder: 1,
     name: "Matcha hạng nghi lễ",
     subtitle: "Vụ đầu mùa, Uji, Nhật Bản",
     price: 700000,
@@ -26,6 +27,7 @@ export const products: Product[] = [
   },
   {
     id: "culinary-matcha-100g",
+    displayOrder: 2,
     name: "Matcha làm bánh",
     subtitle: "Bột trà đa dụng hằng ngày",
     price: 450000,
@@ -48,6 +50,7 @@ export const products: Product[] = [
   },
   {
     id: "gyokuro-50g",
+    displayOrder: 3,
     name: "Gyokuro che bóng",
     subtitle: "Trà lá “sương ngọc”",
     price: 900000,
@@ -70,6 +73,7 @@ export const products: Product[] = [
   },
   {
     id: "sencha-80g",
+    displayOrder: 4,
     name: "Sencha cao cấp",
     subtitle: "Trà lá hấp kiểu Nhật cổ điển",
     price: 550000,
@@ -91,6 +95,7 @@ export const products: Product[] = [
   },
   {
     id: "genmaicha-80g",
+    displayOrder: 5,
     name: "Trà Genmaicha",
     subtitle: "Sencha & gạo lứt rang",
     price: 400000,
@@ -113,6 +118,7 @@ export const products: Product[] = [
   },
   {
     id: "hojicha-70g",
+    displayOrder: 6,
     name: "Hojicha rang",
     subtitle: "Trà xanh rang hương mộc mạc",
     price: 350000,
@@ -134,6 +140,7 @@ export const products: Product[] = [
   },
   {
     id: "jasmine-green-60g",
+    displayOrder: 7,
     name: "Trà viên Ngọc Rồng hoa nhài",
     subtitle: "Trà xanh cuộn tay ướp hoa nhài",
     price: 600000,
@@ -155,6 +162,7 @@ export const products: Product[] = [
   },
   {
     id: "dragon-well-50g",
+    displayOrder: 8,
     name: "Long Tỉnh (Dragon Well)",
     subtitle: "Trà lá dẹt sao chảo, Hàng Châu",
     price: 800000,

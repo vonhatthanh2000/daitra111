@@ -1,4 +1,5 @@
 import { useApp } from "../App";
+import teaBrewingImage from "../public/pha-tra.webp";
 
 export function AboutPage() {
   const { navigate } = useApp();
@@ -80,8 +81,8 @@ export function AboutPage() {
               style={{ background: "#c8dcbc" }}
             >
               <img
-                src="https://images.unsplash.com/photo-1764512679985-ad1eb8d58cc4?w=700&h=600&fit=crop&auto=format&q=85"
-                alt="Người đánh matcha trong chén gốm truyền thống Nhật Bản"
+                src={teaBrewingImage}
+                alt="Pha trà Đại Tín 111"
                 className="w-full h-full object-cover"
                 style={{ aspectRatio: "7/6" }}
               />

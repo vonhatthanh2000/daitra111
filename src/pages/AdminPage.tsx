@@ -34,6 +34,7 @@ const labelClass = "mb-1.5 block text-xs font-semibold text-[var(--muted-foregro
 function blankProduct(): Product {
   return {
     id: "",
+    displayOrder: 1,
     name: "",
     subtitle: "",
     price: 0,
@@ -191,7 +192,12 @@ function ProductManager() {
   const openNew = () => {
     setFormOpen(true);
     setEditing(null);
-    setDraft({ ...blankProduct(), category: categoryList[0] || "" });
+    setDraft({
+      ...blankProduct(),
+      category: categoryList[0] || "",
+      displayOrder:
+        Math.max(0, ...products.map((product) => product.displayOrder)) + 1,
+    });
     setNewCategory("");
     setAddingCategory(false);
     setCategoryError("");
@@ -280,12 +286,17 @@ function ProductManager() {
       const saved = editing
         ? await api.updateProduct(editing.id, next)
         : await api.createProduct(next);
-      saveProducts(
-        editing
+      const updatedProducts = editing
           ? products.map((product) =>
               product.id === editing.id ? saved : product,
             )
-          : [saved, ...products],
+          : [...products, saved];
+      saveProducts(
+        updatedProducts.sort(
+          (first, second) =>
+            first.displayOrder - second.displayOrder ||
+            first.name.localeCompare(second.name, "vi"),
+        ),
       );
       openNew();
     } catch (error) {
@@ -314,7 +325,7 @@ function ProductManager() {
       {items.map((product) => (
         <article key={product.id} className="overflow-hidden rounded-2xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
           <div className="relative overflow-hidden" style={{ paddingBottom: "100%", background: "var(--secondary)" }}><img src={product.image} alt={product.name} className="absolute inset-0 h-full w-full object-cover" />{product.badge && <span className="absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: "var(--primary)", color: "#fff" }}>{product.badge}</span>}</div>
-          <div className="flex min-h-32 flex-col gap-2 p-4"><p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--accent)" }}>{product.category}</p><h3 className="line-clamp-2 text-sm font-semibold leading-snug" style={{ fontFamily: "'Noto Serif', serif" }}>{product.name}</h3><p className="mt-auto text-sm font-bold" style={{ color: "var(--primary)" }}>{formatVnd(product.price)} <span className="font-normal" style={{ color: "var(--muted-foreground)" }}>/ {product.weight}</span></p></div>
+          <div className="flex min-h-32 flex-col gap-2 p-4"><div className="flex items-center justify-between gap-2"><p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--accent)" }}>{product.category}</p><span className="shrink-0 text-[10px]" style={{ color: "var(--muted-foreground)" }}>Thứ tự: {product.displayOrder}</span></div><h3 className="line-clamp-2 text-sm font-semibold leading-snug" style={{ fontFamily: "'Noto Serif', serif" }}>{product.name}</h3><p className="mt-auto text-sm font-bold" style={{ color: "var(--primary)" }}>{formatVnd(product.price)} <span className="font-normal" style={{ color: "var(--muted-foreground)" }}>/ {product.weight}</span></p></div>
           <div className="flex gap-2 border-t p-3" style={{ borderColor: "var(--border)" }}><button onClick={() => openEdit(product)} className="flex-1 rounded-lg py-2 text-sm font-semibold" style={{ background: "var(--secondary)", color: "var(--primary)" }}>Chỉnh sửa</button><button onClick={() => remove(product)} className="rounded-lg px-4 py-2 text-sm" style={{ color: "#b42318" }}>Xóa</button></div>
         </article>
       ))}
@@ -336,6 +347,7 @@ function ProductManager() {
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Tên sản phẩm *"><input required className={inputClass} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Ví dụ: Trà Sencha" /></Field>
             <Field label="Tên phụ"><input className={inputClass} value={draft.subtitle} onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })} placeholder="Mô tả ngắn" /></Field>
+            <Field label="Thứ tự hiển thị *"><input required min="1" step="1" type="number" className={inputClass} value={draft.displayOrder} onChange={(e) => setDraft({ ...draft, displayOrder: Math.max(1, Math.trunc(Number(e.target.value) || 1)) })} /><p className="mt-1 text-xs" style={{ color: "var(--muted-foreground)" }}>Số nhỏ hơn sẽ hiển thị trước.</p></Field>
             <Field label="Danh mục *">
               <select required className={inputClass} value={addingCategory ? NEW_CATEGORY_OPTION : draft.category} onChange={(e) => {
                 if (e.target.value === NEW_CATEGORY_OPTION) {

@@ -171,6 +171,7 @@ function parseDetails(value) {
 function mapProduct(row) {
   return {
     id: row.id,
+    displayOrder: Number(row.display_order),
     name: row.name,
     subtitle: row.subtitle,
     price: Number(row.price),
@@ -253,6 +254,7 @@ async function resolveCategoryId(name, connection = pool) {
 function validateProduct(body) {
   const product = {
     id: String(body.id || "").trim(),
+    displayOrder: Math.max(1, Math.trunc(Number(body.displayOrder) || 1)),
     name: String(body.name || "").trim(),
     subtitle: String(body.subtitle || "").trim(),
     price: Number(body.price),
@@ -288,7 +290,7 @@ app.get(
   "/api/products",
   asyncRoute(async (_request, response) => {
     const [rows] = await pool.query(
-      `${productSelect} ORDER BY p.created_at DESC`,
+      `${productSelect} ORDER BY p.display_order ASC, p.created_at DESC, p.id ASC`,
     );
     response.json(rows.map(mapProduct));
   }),
@@ -301,12 +303,13 @@ app.post(
     const categoryId = await resolveCategoryId(product.category);
     await pool.execute(
       `INSERT INTO products (
-        id, category_id, name, subtitle, price, original_price, weight,
+        id, category_id, display_order, name, subtitle, price, original_price, weight,
         image_url, badge, rating, description, details, is_featured, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
       [
         product.id,
         categoryId,
+        product.displayOrder,
         product.name,
         product.subtitle,
         product.price,
@@ -331,12 +334,13 @@ app.put(
     const categoryId = await resolveCategoryId(product.category);
     const [result] = await pool.execute(
       `UPDATE products SET
-        category_id = ?, name = ?, subtitle = ?, price = ?, original_price = ?,
+        category_id = ?, display_order = ?, name = ?, subtitle = ?, price = ?, original_price = ?,
         weight = ?, image_url = ?, badge = ?, rating = ?, description = ?,
         details = ?, is_featured = ?, is_active = TRUE
       WHERE id = ?`,
       [
         categoryId,
+        product.displayOrder,
         product.name,
         product.subtitle,
         product.price,

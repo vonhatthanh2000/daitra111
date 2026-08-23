@@ -2,6 +2,7 @@ export type Category = string;
 
 export interface Product {
   id: string;
+  displayOrder: number;
   name: string;
   subtitle: string;
   price: number;
