@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../App";
 import { api } from "../api";
 import { ProductCard } from "../components/ProductCard";
+import hopquaCategory from "../public/hop-qua.webp";
+
 import type { Category } from "../types";
 
 export function HomePage() {
@@ -271,21 +273,21 @@ export function HomePage() {
                     cat: "Trà Thái Nguyên" as Category,
                   },
                   {
-                    title: "SET QUÀ TẶNG / HỘP TRÀ",
+                    title: "SET Quà tặng / Hộp trà",
                     desc: "Món quà trà chỉn chu cho người thân và đối tác",
-                    img: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=700&h=525&fit=crop&auto=format&q=85",
-                    cat: "SET QUÀ TẶNG / HỘP TRÀ" as Category,
+                    img: hopquaCategory,
+                    cat: "SET Quà tặng / Hộp trà" as Category,
                   },
                   {
                     title: "Dòng trà hương",
                     desc: "Hương sen, nhài thanh nhã hòa cùng vị trà tinh tuyển",
-                    img: "https://images.unsplash.com/photo-1624893464449-22a7e40de7c9?w=700&h=525&fit=crop&auto=format&q=85",
+                    img: "https://bizweb.dktcdn.net/100/025/663/files/uong-tra-xanh-co-tac-dung-gi-5.jpg?v=1620745302979",
                     cat: "Dòng trà hương" as Category,
                   },
                   {
                     title: "Trà Oolong",
                     desc: "Hương hoa tự nhiên, vị êm dịu và hậu ngọt sâu",
-                    img: "https://images.unsplash.com/photo-1704079698754-5e621edb610b?w=700&h=525&fit=crop&auto=format&q=85",
+                    img: "https://icdn.dantri.com.vn/lsvaPE0d7foDdfJ7sLS/Image/2014/07/2-45aa5.jpg",
                     cat: "Trà Oolong" as Category,
                   },
                 ].map(({ title, desc, img, cat }) => (
@@ -335,7 +337,10 @@ export function HomePage() {
           type="button"
           onClick={() => moveCategoryBanner("previous")}
           className="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-2xl font-medium shadow-lg transition-transform hover:scale-105 md:left-6"
-          style={{ background: "rgba(255,255,255,0.94)", color: "var(--primary)" }}
+          style={{
+            background: "rgba(255,255,255,0.94)",
+            color: "var(--primary)",
+          }}
           aria-label="Xem danh mục trước"
         >
           &lt;
@@ -344,7 +349,10 @@ export function HomePage() {
           type="button"
           onClick={() => moveCategoryBanner("next")}
           className="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-2xl font-medium shadow-lg transition-transform hover:scale-105 md:right-6"
-          style={{ background: "rgba(255,255,255,0.94)", color: "var(--primary)" }}
+          style={{
+            background: "rgba(255,255,255,0.94)",
+            color: "var(--primary)",
+          }}
           aria-label="Xem danh mục tiếp theo"
         >
           &gt;
