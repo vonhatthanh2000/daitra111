@@ -1,4 +1,11 @@
-import { useState, useEffect, createContext, useContext } from "react";
+import {
+  useState,
+  useEffect,
+  createContext,
+  useContext,
+  lazy,
+  Suspense,
+} from "react";
 import type { CartItem, Page, Product } from "./types";
 import { api } from "./api";
 import { Navbar } from "./components/Navbar";
@@ -9,11 +16,24 @@ import { AboutPage } from "./pages/AboutPage";
 import { ContactPage } from "./pages/ContactPage";
 import { CartPage } from "./pages/CartPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
-import { AdminPage } from "./pages/AdminPage";
+
+const ArticlesPage = lazy(() =>
+  import("./pages/ArticlesPage").then((module) => ({
+    default: module.ArticlesPage,
+  })),
+);
+const ArticleDetailPage = lazy(() =>
+  import("./pages/ArticleDetailPage").then((module) => ({
+    default: module.ArticleDetailPage,
+  })),
+);
+const AdminPage = lazy(() =>
+  import("./pages/AdminPage").then((module) => ({ default: module.AdminPage })),
+);
 
 interface AppContextValue {
   currentPage: Page;
-  navigate: (page: Page, product?: Product) => void;
+  navigate: (page: Page, target?: Product | string) => void;
   cart: CartItem[];
   addToCart: (product: Product, qty?: number) => void;
   removeFromCart: (productId: string) => void;
@@ -34,38 +54,59 @@ const CART_STORAGE_KEY = "dai-tin-cart";
 type StorefrontRoute = {
   page: Page;
   productId: string | null;
+  articleSlug: string | null;
 };
 
 function getStorefrontRoute(): StorefrontRoute {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
 
-  if (path === "/ve-chung-toi") return { page: "about", productId: null };
-  if (path === "/lien-he") return { page: "contact", productId: null };
-  if (path === "/gio-hang") return { page: "cart", productId: null };
+  if (path === "/ve-chung-toi") return { page: "about", productId: null, articleSlug: null };
+  if (path === "/lien-he") return { page: "contact", productId: null, articleSlug: null };
+  if (path === "/gio-hang") return { page: "cart", productId: null, articleSlug: null };
+  if (path === "/bai-viet-ve-tra") {
+    return { page: "articles", productId: null, articleSlug: null };
+  }
+  if (path.startsWith("/bai-viet-ve-tra/")) {
+    try {
+      return {
+        page: "article",
+        productId: null,
+        articleSlug: decodeURIComponent(path.slice("/bai-viet-ve-tra/".length)),
+      };
+    } catch {
+      return { page: "articles", productId: null, articleSlug: null };
+    }
+  }
   if (path.startsWith("/san-pham/")) {
     try {
       return {
         page: "product",
         productId: decodeURIComponent(path.slice("/san-pham/".length)),
+        articleSlug: null,
       };
     } catch {
-      return { page: "home", productId: null };
+      return { page: "home", productId: null, articleSlug: null };
     }
   }
-  return { page: "home", productId: null };
+  return { page: "home", productId: null, articleSlug: null };
 }
 
-function getStorefrontPath(page: Page, product?: Product) {
-  const paths: Record<Exclude<Page, "product">, string> = {
+function getStorefrontPath(page: Page, target?: Product | string) {
+  const paths: Partial<Record<Page, string>> = {
     home: "/",
     about: "/ve-chung-toi",
     contact: "/lien-he",
     cart: "/gio-hang",
+    articles: "/bai-viet-ve-tra",
   };
 
-  return page === "product" && product
-    ? `/san-pham/${encodeURIComponent(product.id)}`
-    : paths[page as Exclude<Page, "product">] || "/";
+  if (page === "product" && typeof target === "object") {
+    return `/san-pham/${encodeURIComponent(target.id)}`;
+  }
+  if (page === "article" && typeof target === "string") {
+    return `/bai-viet-ve-tra/${encodeURIComponent(target)}`;
+  }
+  return paths[page] || "/";
 }
 
 function getStoredCart(): CartItem[] {
@@ -91,6 +132,9 @@ export default function App() {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
     initialRoute.productId,
   );
+  const [selectedArticleSlug, setSelectedArticleSlug] = useState<string | null>(
+    initialRoute.articleSlug,
+  );
   const [cart, setCart] = useState<CartItem[]>(getStoredCart);
   const [cartOpen, setCartOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
@@ -110,13 +154,19 @@ export default function App() {
       .finally(() => setProductsLoaded(true));
   }, []);
 
-  const navigate = (page: Page, product?: Product) => {
-    if (page === "product" && !product) return;
-    const path = getStorefrontPath(page, product);
+  const navigate = (page: Page, target?: Product | string) => {
+    if (page === "product" && typeof target !== "object") return;
+    if (page === "article" && typeof target !== "string") return;
+    const path = getStorefrontPath(page, target);
     if (`${window.location.pathname}${window.location.search}` !== path) {
       window.history.pushState(null, "", path);
     }
-    setSelectedProductId(page === "product" ? product!.id : null);
+    setSelectedProductId(
+      page === "product" && typeof target === "object" ? target.id : null,
+    );
+    setSelectedArticleSlug(
+      page === "article" && typeof target === "string" ? target : null,
+    );
     setCurrentPage(page);
     setCartOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -127,6 +177,7 @@ export default function App() {
       const route = getStorefrontRoute();
       setCurrentPage(route.page);
       setSelectedProductId(route.productId);
+      setSelectedArticleSlug(route.articleSlug);
       setCartOpen(false);
       window.scrollTo({ top: 0 });
     };
@@ -199,7 +250,9 @@ export default function App() {
   return (
     <AppContext.Provider value={value}>
       {isAdminPage ? (
-        <AdminPage />
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center">Đang mở trang quản trị...</div>}>
+          <AdminPage />
+        </Suspense>
       ) : (
         <div
           className="min-h-screen"
@@ -211,6 +264,16 @@ export default function App() {
             {currentPage === "about" && <AboutPage />}
             {currentPage === "contact" && <ContactPage />}
             {currentPage === "cart" && <CartPage />}
+            {currentPage === "articles" && (
+              <Suspense fallback={<div className="py-20 text-center">Đang tải trang bài viết...</div>}>
+                <ArticlesPage />
+              </Suspense>
+            )}
+            {currentPage === "article" && selectedArticleSlug && (
+              <Suspense fallback={<div className="py-20 text-center">Đang tải bài viết...</div>}>
+                <ArticleDetailPage slug={selectedArticleSlug} />
+              </Suspense>
+            )}
             {currentPage === "product" && selectedProduct && (
               <ProductDetailPage product={selectedProduct} />
             )}

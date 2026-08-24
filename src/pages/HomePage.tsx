@@ -525,6 +525,7 @@ export function HomePage() {
                 heading: "Về Dai Tin 111",
                 links: [
                   "Về chúng tôi",
+                  "Bài viết về trà",
                   "Phát triển bền vững",
                   "Liên hệ",
                   "Câu hỏi thường gặp",
@@ -538,9 +539,19 @@ export function HomePage() {
                 <ul className="space-y-2">
                   {links.map((link) => (
                     <li key={link}>
-                      <span className="text-sm hover:text-white transition-colors cursor-pointer">
-                        {link}
-                      </span>
+                      {link === "Bài viết về trà" ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate("articles")}
+                          className="text-sm transition-colors hover:text-white"
+                        >
+                          {link}
+                        </button>
+                      ) : (
+                        <span className="cursor-pointer text-sm transition-colors hover:text-white">
+                          {link}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

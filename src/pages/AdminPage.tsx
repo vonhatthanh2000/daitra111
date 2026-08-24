@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../App";
 import { api } from "../api";
 import { formatVnd } from "../currency";
+import { ArticleManager } from "./ArticleManager";
 import type {
   AdminOrder,
   OrderStatus,
@@ -11,12 +12,14 @@ import type {
   UserQuestion,
 } from "../types";
 
-type AdminTab = "products" | "orders" | "questions";
+type AdminTab = "products" | "orders" | "questions" | "articles";
 const NEW_CATEGORY_OPTION = "__new_category__";
 
 function getAdminTabFromUrl(): AdminTab {
   const value = new URLSearchParams(window.location.search).get("tab");
-  return value === "orders" || value === "questions" ? value : "products";
+  return value === "orders" || value === "questions" || value === "articles"
+    ? value
+    : "products";
 }
 
 const orderStatuses: OrderStatus[] = [
@@ -127,15 +130,24 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (username === "admin" && password === "123456") {
-      sessionStorage.setItem("dai-tin-admin-auth", "true");
+    setLoading(true);
+    setError("");
+    try {
+      await api.loginAdmin(username, password);
       onLogin();
-      return;
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Không thể đăng nhập.",
+      );
+    } finally {
+      setLoading(false);
     }
-    setError("Tên đăng nhập hoặc mật khẩu không đúng.");
   };
 
   return (
@@ -155,7 +167,7 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
             <input className={inputClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" placeholder="••••••" />
           </Field>
           {error && <p className="rounded-xl px-3 py-2 text-sm" style={{ background: "#fee2e2", color: "#991b1b" }}>{error}</p>}
-          <button type="submit" className="w-full rounded-full py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90" style={{ background: "var(--primary)" }}>Đăng nhập</button>
+          <button disabled={loading} type="submit" className="w-full rounded-full py-3.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50" style={{ background: "var(--primary)" }}>{loading ? "Đang đăng nhập..." : "Đăng nhập"}</button>
         </div>
       </form>
     </main>
@@ -619,8 +631,18 @@ function QuestionManager() {
 }
 
 export function AdminPage() {
-  const [authenticated, setAuthenticated] = useState(() => sessionStorage.getItem("dai-tin-admin-auth") === "true");
+  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [tab, setTab] = useState<AdminTab>(getAdminTabFromUrl);
+
+  useEffect(() => {
+    api
+      .getAdminSession()
+      .then((session) => setAuthenticated(session.authenticated))
+      .catch(() => setAuthenticated(false));
+    const expireSession = () => setAuthenticated(false);
+    window.addEventListener("admin-auth-expired", expireSession);
+    return () => window.removeEventListener("admin-auth-expired", expireSession);
+  }, []);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -634,9 +656,18 @@ export function AdminPage() {
     return () => window.removeEventListener("popstate", syncTab);
   }, [tab]);
 
+  if (authenticated === null) {
+    return <main className="flex min-h-screen items-center justify-center" style={{ background: "var(--background)" }}>Đang kiểm tra phiên đăng nhập...</main>;
+  }
   if (!authenticated) return <AdminLogin onLogin={() => setAuthenticated(true)} />;
 
-  const logout = () => { sessionStorage.removeItem("dai-tin-admin-auth"); setAuthenticated(false); };
+  const logout = async () => {
+    try {
+      await api.logoutAdmin();
+    } finally {
+      setAuthenticated(false);
+    }
+  };
   const changeTab = (nextTab: AdminTab) => {
     const url = new URL(window.location.href);
     url.searchParams.set("tab", nextTab);
@@ -647,6 +678,7 @@ export function AdminPage() {
     { id: "products", label: "Sản phẩm", icon: "🍃" },
     { id: "orders", label: "Quản lý đơn hàng", icon: "📦" },
     { id: "questions", label: "Câu hỏi người dùng", icon: "💬" },
+    { id: "articles", label: "Bài viết", icon: "✍️" },
   ];
 
   return (
@@ -654,7 +686,7 @@ export function AdminPage() {
       <header className="border-b" style={{ background: "var(--card)", borderColor: "var(--border)" }}><div className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-4"><button onClick={() => window.location.assign("/")} className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl text-xl" style={{ background: "var(--secondary)" }}>🍵</span><span className="text-left"><span className="block text-sm font-semibold" style={{ color: "var(--primary)" }}>Đại Tín 111</span><span className="block text-xs" style={{ color: "var(--muted-foreground)" }}>Trang quản trị</span></span></button><div className="flex items-center gap-3"><button onClick={() => window.location.assign("/")} className="rounded-full px-4 py-2 text-sm" style={{ background: "var(--secondary)", color: "var(--primary)" }}>Xem cửa hàng</button><button onClick={logout} className="rounded-full px-4 py-2 text-sm" style={{ color: "var(--muted-foreground)" }}>Đăng xuất</button></div></div></header>
       <div className="mx-auto grid max-w-[1440px] gap-8 px-6 py-8 lg:grid-cols-[240px_1fr]">
         <aside><div className="sticky top-6 rounded-2xl p-3" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>{tabs.map((item) => <button key={item.id} onClick={() => changeTab(item.id)} className="mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition-colors" style={{ background: tab === item.id ? "var(--secondary)" : "transparent", color: tab === item.id ? "var(--primary)" : "var(--muted-foreground)" }}><span>{item.icon}</span>{item.label}</button>)}</div></aside>
-        <main>{tab === "products" && <ProductManager />}{tab === "orders" && <OrderManager />}{tab === "questions" && <QuestionManager />}</main>
+        <main>{tab === "products" && <ProductManager />}{tab === "orders" && <OrderManager />}{tab === "questions" && <QuestionManager />}{tab === "articles" && <ArticleManager />}</main>
       </div>
     </div>
   );

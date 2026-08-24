@@ -64,4 +64,42 @@ export interface UserQuestion {
   createdAt: string;
 }
 
-export type Page = 'home' | 'about' | 'contact' | 'cart' | 'product';
+export type ArticleStatus = "draft" | "published";
+
+export interface ArticleContent {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: ArticleContent[];
+  marks?: Array<{ type: string; attrs?: Record<string, unknown> }>;
+  text?: string;
+}
+
+export interface ArticleSummary {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  coverImage: string;
+  status: ArticleStatus;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Article extends ArticleSummary {
+  content: ArticleContent;
+}
+
+export type ArticleDraft = Pick<
+  Article,
+  "title" | "excerpt" | "coverImage" | "content"
+>;
+
+export type Page =
+  | "home"
+  | "about"
+  | "contact"
+  | "cart"
+  | "product"
+  | "articles"
+  | "article";

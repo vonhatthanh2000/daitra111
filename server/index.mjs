@@ -11,10 +11,23 @@ const currentFile = fileURLToPath(import.meta.url);
 const projectRoot = path.dirname(path.dirname(currentFile));
 const distDirectory = path.join(projectRoot, "dist");
 const publicDirectory = path.join(projectRoot, "public");
-const uploadDirectory =
+const productUploadDirectory =
   process.env.UPLOAD_DIRECTORY ||
   path.join(publicDirectory, "uploads", "products");
+const articleUploadDirectory =
+  process.env.ARTICLE_UPLOAD_DIRECTORY ||
+  path.join(publicDirectory, "uploads", "articles");
 const port = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
+const isProduction = process.env.NODE_ENV === "production";
+const adminSessionSecret =
+  process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString("hex");
+const adminSessionDurationSeconds = 8 * 60 * 60;
+
+if (!process.env.ADMIN_SESSION_SECRET) {
+  console.warn(
+    "ADMIN_SESSION_SECRET is not set; admin sessions will reset when the server restarts.",
+  );
+}
 
 const databaseClient = (process.env.DB_CLIENT || "mysql").toLowerCase();
 if (!["postgres", "mysql"].includes(databaseClient)) {
@@ -56,7 +69,8 @@ function postgresPlaceholderQuery(sql, values = []) {
 function createPostgresConnection(client) {
   async function run(sql, values = []) {
     const isInsert = /^\s*INSERT\b/i.test(sql);
-    const needsId = isInsert && /\b(?:orders|user_questions)\b/i.test(sql);
+    const needsId =
+      isInsert && /\b(?:orders|user_questions|articles|users)\b/i.test(sql);
     const statement = needsId ? `${sql.trim()} RETURNING id` : sql;
     const result = await client.query(
       postgresPlaceholderQuery(statement, values),
@@ -168,6 +182,19 @@ function parseDetails(value) {
   }
 }
 
+function parseJsonObject(value, fallback = {}) {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value;
+  if (!value) return fallback;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function mapProduct(row) {
   const storedImages = parseDetails(row.image_urls)
     .map((image) => String(image).trim())
@@ -208,18 +235,97 @@ function mapQuestion(row) {
   };
 }
 
-fs.mkdirSync(uploadDirectory, { recursive: true });
+const emptyArticleContent = { type: "doc", content: [{ type: "paragraph" }] };
 
-const storage = multer.diskStorage({
-  destination: (_request, _file, callback) => callback(null, uploadDirectory),
+function mapArticle(row) {
+  return {
+    id: String(row.id),
+    slug: row.slug || "",
+    title: row.title || "",
+    excerpt: row.excerpt || "",
+    coverImage: row.cover_image_url || "",
+    content: parseJsonObject(row.content, emptyArticleContent),
+    status: row.status === "published" ? "published" : "draft",
+    publishedAt: row.published_at
+      ? new Date(row.published_at).toISOString()
+      : null,
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+  };
+}
+
+function articleHasContent(content) {
+  if (!content || typeof content !== "object") return false;
+  if (content.type === "image" && content.attrs?.src) return true;
+  if (typeof content.text === "string" && content.text.trim()) return true;
+  return Array.isArray(content.content) && content.content.some(articleHasContent);
+}
+
+function validateArticle(body) {
+  const article = {
+    title: String(body.title || "").trim(),
+    excerpt: String(body.excerpt || "").trim(),
+    coverImage: String(body.coverImage || "").trim(),
+    content: parseJsonObject(body.content, emptyArticleContent),
+  };
+  if (article.title.length > 240) {
+    throw httpError(400, "Tiêu đề không được dài quá 240 ký tự.");
+  }
+  if (article.excerpt.length > 1000) {
+    throw httpError(400, "Mô tả ngắn không được dài quá 1000 ký tự.");
+  }
+  return article;
+}
+
+function validateArticleForPublishing(article) {
+  if (
+    !article.title ||
+    !article.excerpt ||
+    !article.coverImage ||
+    !articleHasContent(article.content)
+  ) {
+    throw httpError(
+      400,
+      "Vui lòng nhập tiêu đề, mô tả ngắn, ảnh bìa và nội dung trước khi xuất bản.",
+    );
+  }
+}
+
+async function createUniqueArticleSlug(title) {
+  const base = slugify(title).slice(0, 190) || `bai-viet-${Date.now()}`;
+  let candidate = base;
+  let suffix = 2;
+  while (true) {
+    const [rows] = await pool.execute(
+      "SELECT id FROM articles WHERE slug = ? LIMIT 1",
+      [candidate],
+    );
+    if (!rows[0]) return candidate;
+    candidate = `${base}-${suffix++}`;
+  }
+}
+
+async function getArticleById(id) {
+  const [rows] = await pool.execute(
+    "SELECT * FROM articles WHERE id = ? LIMIT 1",
+    [id],
+  );
+  return rows[0] ? mapArticle(rows[0]) : null;
+}
+
+fs.mkdirSync(productUploadDirectory, { recursive: true });
+fs.mkdirSync(articleUploadDirectory, { recursive: true });
+
+const createImageStorage = (directory) => multer.diskStorage({
+  destination: (_request, _file, callback) => callback(null, directory),
   filename: (_request, file, callback) => {
     const extension = file.mimetype === "image/png" ? "png" : "jpg";
     callback(null, `${crypto.randomBytes(16).toString("hex")}.${extension}`);
   },
 });
 
-const upload = multer({
-  storage,
+const createImageUpload = (directory) => multer({
+  storage: createImageStorage(directory),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_request, file, callback) => {
     if (["image/jpeg", "image/png"].includes(file.mimetype)) {
@@ -230,9 +336,193 @@ const upload = multer({
   },
 });
 
+const productUpload = createImageUpload(productUploadDirectory);
+const articleUpload = createImageUpload(articleUploadDirectory);
+
+function hashPassword(password) {
+  return new Promise((resolve, reject) => {
+    const salt = crypto.randomBytes(16).toString("hex");
+    crypto.scrypt(password, salt, 64, (error, derivedKey) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(`scrypt$${salt}$${derivedKey.toString("hex")}`);
+    });
+  });
+}
+
+function verifyPassword(password, storedHash) {
+  return new Promise((resolve) => {
+    const [algorithm, salt, expectedHex] = String(storedHash || "").split("$");
+    if (algorithm !== "scrypt" || !salt || !expectedHex) {
+      resolve(false);
+      return;
+    }
+    crypto.scrypt(password, salt, 64, (error, derivedKey) => {
+      if (error) {
+        resolve(false);
+        return;
+      }
+      const expected = Buffer.from(expectedHex, "hex");
+      resolve(
+        expected.length === derivedKey.length &&
+          crypto.timingSafeEqual(expected, derivedKey),
+      );
+    });
+  });
+}
+
+function signAdminSession(userId) {
+  const payload = Buffer.from(
+    JSON.stringify({ userId: String(userId), expiresAt: Date.now() + adminSessionDurationSeconds * 1000 }),
+  ).toString("base64url");
+  const signature = crypto
+    .createHmac("sha256", adminSessionSecret)
+    .update(payload)
+    .digest("base64url");
+  return `${payload}.${signature}`;
+}
+
+function readCookies(request) {
+  return Object.fromEntries(
+    String(request.headers.cookie || "")
+      .split(";")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const separator = part.indexOf("=");
+        return separator < 0
+          ? [part, ""]
+          : [part.slice(0, separator), decodeURIComponent(part.slice(separator + 1))];
+      }),
+  );
+}
+
+function verifyAdminSession(request) {
+  const token = readCookies(request).dai_tin_admin;
+  if (!token) return null;
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+  const expected = crypto
+    .createHmac("sha256", adminSessionSecret)
+    .update(payload)
+    .digest("base64url");
+  const signatureBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (
+    signatureBuffer.length !== expectedBuffer.length ||
+    !crypto.timingSafeEqual(signatureBuffer, expectedBuffer)
+  ) {
+    return null;
+  }
+  try {
+    const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return session.expiresAt > Date.now() && session.userId
+      ? String(session.userId)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function adminCookie(token, maxAge = adminSessionDurationSeconds) {
+  return [
+    `dai_tin_admin=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${maxAge}`,
+    ...(isProduction ? ["Secure"] : []),
+  ].join("; ");
+}
+
+function requireAdmin(request, _response, next) {
+  const adminId = verifyAdminSession(request);
+  if (!adminId) {
+    next(httpError(401, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."));
+    return;
+  }
+  request.adminId = adminId;
+  next();
+}
+
+async function ensureAdminUser() {
+  const [rows] = await pool.execute(
+    "SELECT id, password_hash FROM users WHERE username = ? LIMIT 1",
+    ["admin"],
+  );
+  if (!rows[0]) {
+    await pool.execute(
+      `INSERT INTO users (username, password_hash, full_name, role)
+       VALUES (?, ?, ?, 'admin')`,
+      ["admin", await hashPassword("123456"), "Quản trị Đại Tín 111"],
+    );
+    return;
+  }
+  if (!rows[0].password_hash) {
+    await pool.execute(
+      "UPDATE users SET password_hash = ?, role = 'admin', is_active = TRUE WHERE id = ?",
+      [await hashPassword("123456"), rows[0].id],
+    );
+  }
+}
+
 const app = express();
 app.disable("x-powered-by");
-app.use(express.json({ limit: "1mb" }));
+app.set("trust proxy", 1);
+app.use(express.json({ limit: "2mb" }));
+
+const failedLoginAttempts = new Map();
+const loginWindowMs = 15 * 60 * 1000;
+const maximumLoginAttempts = 5;
+
+app.get("/api/admin/session", (request, response) => {
+  response.json({ authenticated: Boolean(verifyAdminSession(request)) });
+});
+
+app.post(
+  "/api/admin/login",
+  asyncRoute(async (request, response) => {
+    const attemptKey = request.ip;
+    const currentAttempt = failedLoginAttempts.get(attemptKey);
+    if (
+      currentAttempt &&
+      currentAttempt.count >= maximumLoginAttempts &&
+      currentAttempt.resetAt > Date.now()
+    ) {
+      throw httpError(429, "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau.");
+    }
+
+    const username = String(request.body.username || "").trim();
+    const password = String(request.body.password || "");
+    const [rows] = await pool.execute(
+      `SELECT id, password_hash FROM users
+       WHERE username = ? AND role = 'admin' AND is_active = TRUE LIMIT 1`,
+      [username],
+    );
+    const valid = rows[0]
+      ? await verifyPassword(password, rows[0].password_hash)
+      : false;
+    if (!valid) {
+      const withinWindow = currentAttempt?.resetAt > Date.now();
+      failedLoginAttempts.set(attemptKey, {
+        count: withinWindow ? currentAttempt.count + 1 : 1,
+        resetAt: withinWindow ? currentAttempt.resetAt : Date.now() + loginWindowMs,
+      });
+      throw httpError(401, "Tên đăng nhập hoặc mật khẩu không đúng.");
+    }
+
+    failedLoginAttempts.delete(attemptKey);
+    response.setHeader("Set-Cookie", adminCookie(signAdminSession(rows[0].id)));
+    response.json({ authenticated: true });
+  }),
+);
+
+app.post("/api/admin/logout", (_request, response) => {
+  response.setHeader("Set-Cookie", adminCookie("", 0));
+  response.json({ authenticated: false });
+});
 
 const productSelect = `
   SELECT p.*, c.name AS category_name
@@ -310,6 +600,7 @@ app.get(
 
 app.post(
   "/api/products",
+  requireAdmin,
   asyncRoute(async (request, response) => {
     const product = validateProduct(request.body);
     const categoryId = await resolveCategoryId(product.category);
@@ -342,6 +633,7 @@ app.post(
 
 app.put(
   "/api/products/:id",
+  requireAdmin,
   asyncRoute(async (request, response) => {
     const product = validateProduct({ ...request.body, id: request.params.id });
     const categoryId = await resolveCategoryId(product.category);
@@ -376,6 +668,7 @@ app.put(
 
 app.delete(
   "/api/products/:id",
+  requireAdmin,
   asyncRoute(async (request, response) => {
     const [result] = await pool.execute(
       "UPDATE products SET is_active = FALSE WHERE id = ? AND is_active = TRUE",
@@ -398,6 +691,7 @@ app.get(
 
 app.post(
   "/api/categories",
+  requireAdmin,
   asyncRoute(async (request, response) => {
     const name = String(request.body.name || "").trim();
     if (!name) throw httpError(400, "Tên danh mục không được để trống.");
@@ -472,6 +766,7 @@ async function getOrderById(id) {
 
 app.get(
   "/api/orders",
+  requireAdmin,
   asyncRoute(async (_request, response) => {
     response.json(await getOrders());
   }),
@@ -570,6 +865,7 @@ app.post(
 
 app.patch(
   "/api/orders/:id",
+  requireAdmin,
   asyncRoute(async (request, response) => {
     const updates = [];
     const values = [];
@@ -602,6 +898,7 @@ app.patch(
 
 app.get(
   "/api/questions",
+  requireAdmin,
   asyncRoute(async (_request, response) => {
     const [rows] = await pool.query(
       "SELECT * FROM user_questions ORDER BY created_at DESC, id DESC",
@@ -635,6 +932,7 @@ app.post(
 
 app.put(
   "/api/questions/:id",
+  requireAdmin,
   asyncRoute(async (request, response) => {
     const name = String(request.body.name || "").trim();
     const message = String(request.body.message || "").trim();
@@ -671,12 +969,154 @@ app.put(
 
 app.delete(
   "/api/questions/:id",
+  requireAdmin,
   asyncRoute(async (request, response) => {
     const [result] = await pool.execute(
       "DELETE FROM user_questions WHERE id = ?",
       [request.params.id],
     );
     if (!result.affectedRows) throw httpError(404, "Không tìm thấy câu hỏi.");
+    response.json({ success: true });
+  }),
+);
+
+app.get(
+  "/api/articles",
+  asyncRoute(async (_request, response) => {
+    const [rows] = await pool.query(
+      `SELECT * FROM articles
+       WHERE status = 'published' AND published_at IS NOT NULL
+       ORDER BY published_at DESC, id DESC`,
+    );
+    response.json(
+      rows.map((row) => {
+        const { content: _content, ...summary } = mapArticle(row);
+        return summary;
+      }),
+    );
+  }),
+);
+
+app.get(
+  "/api/articles/:slug",
+  asyncRoute(async (request, response) => {
+    const [rows] = await pool.execute(
+      `SELECT * FROM articles
+       WHERE slug = ? AND status = 'published' AND published_at IS NOT NULL
+       LIMIT 1`,
+      [request.params.slug],
+    );
+    if (!rows[0]) throw httpError(404, "Không tìm thấy bài viết.");
+    response.json(mapArticle(rows[0]));
+  }),
+);
+
+app.get(
+  "/api/admin/articles",
+  requireAdmin,
+  asyncRoute(async (_request, response) => {
+    const [rows] = await pool.query(
+      "SELECT * FROM articles ORDER BY updated_at DESC, id DESC",
+    );
+    response.json(rows.map(mapArticle));
+  }),
+);
+
+app.post(
+  "/api/admin/articles",
+  requireAdmin,
+  asyncRoute(async (request, response) => {
+    const article = validateArticle(request.body);
+    const slug = article.title
+      ? await createUniqueArticleSlug(article.title)
+      : null;
+    const [result] = await pool.execute(
+      `INSERT INTO articles (
+        author_id, slug, title, excerpt, cover_image_url, content, status
+      ) VALUES (?, ?, ?, ?, ?, ?, 'draft')`,
+      [
+        request.adminId,
+        slug,
+        article.title,
+        article.excerpt,
+        article.coverImage || null,
+        JSON.stringify(article.content),
+      ],
+    );
+    response.status(201).json(await getArticleById(result.insertId));
+  }),
+);
+
+app.put(
+  "/api/admin/articles/:id",
+  requireAdmin,
+  asyncRoute(async (request, response) => {
+    const current = await getArticleById(request.params.id);
+    if (!current) throw httpError(404, "Không tìm thấy bài viết.");
+    const article = validateArticle(request.body);
+    const slug = current.slug ||
+      (article.title ? await createUniqueArticleSlug(article.title) : null);
+    const [result] = await pool.execute(
+      `UPDATE articles SET
+        slug = ?, title = ?, excerpt = ?, cover_image_url = ?, content = ?,
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [
+        slug,
+        article.title,
+        article.excerpt,
+        article.coverImage || null,
+        JSON.stringify(article.content),
+        request.params.id,
+      ],
+    );
+    if (!result.affectedRows) throw httpError(404, "Không tìm thấy bài viết.");
+    response.json(await getArticleById(request.params.id));
+  }),
+);
+
+app.post(
+  "/api/admin/articles/:id/publish",
+  requireAdmin,
+  asyncRoute(async (request, response) => {
+    const article = await getArticleById(request.params.id);
+    if (!article) throw httpError(404, "Không tìm thấy bài viết.");
+    validateArticleForPublishing(article);
+    const slug = article.slug || await createUniqueArticleSlug(article.title);
+    await pool.execute(
+      `UPDATE articles SET
+        slug = ?, status = 'published', published_at = CURRENT_TIMESTAMP,
+        updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [slug, request.params.id],
+    );
+    response.json(await getArticleById(request.params.id));
+  }),
+);
+
+app.post(
+  "/api/admin/articles/:id/unpublish",
+  requireAdmin,
+  asyncRoute(async (request, response) => {
+    const [result] = await pool.execute(
+      `UPDATE articles SET
+        status = 'draft', published_at = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [request.params.id],
+    );
+    if (!result.affectedRows) throw httpError(404, "Không tìm thấy bài viết.");
+    response.json(await getArticleById(request.params.id));
+  }),
+);
+
+app.delete(
+  "/api/admin/articles/:id",
+  requireAdmin,
+  asyncRoute(async (request, response) => {
+    const [result] = await pool.execute("DELETE FROM articles WHERE id = ?", [
+      request.params.id,
+    ]);
+    if (!result.affectedRows) throw httpError(404, "Không tìm thấy bài viết.");
     response.json({ success: true });
   }),
 );
@@ -693,7 +1133,11 @@ app.get(
   }),
 );
 
-app.post("/api/upload", upload.single("image"), (request, response) => {
+app.post(
+  "/api/upload",
+  requireAdmin,
+  productUpload.single("image"),
+  (request, response) => {
   if (!request.file) {
     response.status(400).json({ error: "Chưa có ảnh nào được tải lên." });
     return;
@@ -703,7 +1147,24 @@ app.post("/api/upload", upload.single("image"), (request, response) => {
     url: `/uploads/products/${request.file.filename}`,
     filename: request.file.filename,
   });
-});
+  },
+);
+
+app.post(
+  "/api/admin/article-upload",
+  requireAdmin,
+  articleUpload.single("image"),
+  (request, response) => {
+    if (!request.file) {
+      response.status(400).json({ error: "Chưa có ảnh nào được tải lên." });
+      return;
+    }
+    response.json({
+      url: `/uploads/articles/${request.file.filename}`,
+      filename: request.file.filename,
+    });
+  },
+);
 
 app.use("/uploads", express.static(path.join(publicDirectory, "uploads")));
 app.use(express.static(distDirectory));
@@ -723,7 +1184,11 @@ app.use((error, _request, response, _next) => {
       .json({ error: "Ảnh phải có dung lượng không quá 5MB." });
     return;
   }
-  if (error.code === "ER_DUP_ENTRY") {
+  if (error.message === "Chỉ chấp nhận ảnh JPG hoặc PNG.") {
+    response.status(400).json({ error: error.message });
+    return;
+  }
+  if (error.code === "ER_DUP_ENTRY" || error.code === "23505") {
     response.status(409).json({ error: "Dữ liệu này đã tồn tại." });
     return;
   }
@@ -736,6 +1201,8 @@ app.use((error, _request, response, _next) => {
         : error.message,
   });
 });
+
+await ensureAdminUser();
 
 app.listen(port, () => {
   console.log(`Dai Tin server listening on http://localhost:${port}`);

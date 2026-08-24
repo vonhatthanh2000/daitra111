@@ -33,6 +33,7 @@ in this order:
 3. `postgres/migrations/003_update_default_categories.sql`
 4. `postgres/migrations/004_add_product_display_order.sql`
 5. `postgres/migrations/005_add_product_images.sql`
+6. `postgres/migrations/006_create_articles.sql`
 
 Run the catalog seed only once: it inserts the initial categories and products
 and will conflict with an already-seeded catalog if run again.
@@ -63,6 +64,7 @@ The schema is designed for the storefront and admin area:
 - `carts` and `cart_items` store persistent carts.
 - `orders` and `order_items` store checkout history with product-name and price snapshots.
 - `user_questions` stores feedback/contact messages and admin replies.
+- `articles` stores draft and published tea articles with structured rich text.
 
 The storefront draft cart remains in browser `localStorage` so a customer can
 reload the page without losing unsubmitted items. Products, categories,
@@ -116,8 +118,13 @@ npm run build
 npm start
 ```
 
-Uploaded images are saved to `public/uploads/products/` by default. Set
-`UPLOAD_DIRECTORY` if your hosting provider uses a different writable folder.
+Product images are saved to `public/uploads/products/` and article images to
+`public/uploads/articles/`. Set `UPLOAD_DIRECTORY` or
+`ARTICLE_UPLOAD_DIRECTORY` when hosting uses different writable folders.
+
+Set a long random `ADMIN_SESSION_SECRET` in `infrastructure/.env` before
+production deployment. The server creates the initial `admin` user with a
+hashed `123456` password only when that username does not already exist.
 
 ## Existing MySQL volumes (legacy)
 
@@ -146,4 +153,12 @@ Finally, add support for multiple product images:
 docker compose --env-file infrastructure/.env \
   -f infrastructure/docker-compose.yml exec -T mysql \
   sh -lc 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < /docker-entrypoint-initdb.d/007_add_product_images.sql'
+```
+
+Add the article system:
+
+```bash
+docker compose --env-file infrastructure/.env \
+  -f infrastructure/docker-compose.yml exec -T mysql \
+  sh -lc 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < /docker-entrypoint-initdb.d/008_create_articles.sql'
 ```

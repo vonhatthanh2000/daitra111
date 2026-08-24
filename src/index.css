@@ -139,3 +139,83 @@ h1, h2, h3, h4 {
     display: none;
   }
 }
+
+.article-content .tiptap {
+  color: var(--foreground);
+  font-size: 1rem;
+  line-height: 1.85;
+  outline: none;
+}
+
+.article-editor .tiptap {
+  min-height: 24rem;
+  padding: 1.5rem;
+}
+
+.article-content .tiptap > * + * {
+  margin-top: 1.15rem;
+}
+
+.article-content .tiptap h2,
+.article-content .tiptap h3 {
+  color: var(--foreground);
+  font-family: 'Noto Serif', serif;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.article-content .tiptap h2 {
+  margin-top: 2.5rem;
+  font-size: clamp(1.6rem, 3vw, 2rem);
+}
+
+.article-content .tiptap h3 {
+  margin-top: 2rem;
+  font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+}
+
+.article-content .tiptap ul,
+.article-content .tiptap ol {
+  padding-left: 1.5rem;
+}
+
+.article-content .tiptap ul {
+  list-style: disc;
+}
+
+.article-content .tiptap ol {
+  list-style: decimal;
+}
+
+.article-content .tiptap li + li {
+  margin-top: 0.35rem;
+}
+
+.article-content .tiptap blockquote {
+  border-left: 4px solid var(--accent);
+  border-radius: 0 0.75rem 0.75rem 0;
+  background: var(--secondary);
+  padding: 1rem 1.25rem;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.article-content .tiptap a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.article-content .tiptap img {
+  display: block;
+  max-height: 42rem;
+  width: 100%;
+  border-radius: 1rem;
+  object-fit: contain;
+}
+
+.article-editor .tiptap img.ProseMirror-selectednode {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}

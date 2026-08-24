@@ -6,6 +6,7 @@ export function Navbar() {
   const { navigate, currentPage, cartCount, setCartOpen, cartOpen } = useApp();
 
   const links: { label: string; page: Page }[] = [
+    { label: "Bài viết về trà", page: "articles" },
     { label: "Về chúng tôi", page: "about" },
     { label: "Liên hệ", page: "contact" },
   ];

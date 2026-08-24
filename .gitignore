@@ -3,6 +3,7 @@ dist/
 build/
 .cache/
 .env*
+!infrastructure/.env.example
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo
