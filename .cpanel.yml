@@ -1,0 +1,19 @@
+---
+# Configure cPanel's Node.js Application Root as this Git repository and set
+# the startup file to app_wrapper.cjs before running a deployment.
+deployment:
+  tasks:
+    # Install the exact locked dependency versions, including the Vite build tools.
+    - /usr/bin/env npm ci --include=dev
+
+    # Compile the React application into dist/ for the Express server to serve.
+    - /usr/bin/env npm run build
+
+    # Keep only packages required by the production Node.js server.
+    - /usr/bin/env npm prune --omit=dev
+
+    # Create persistent runtime directories without deleting existing uploads.
+    - /usr/bin/env mkdir -p public/uploads/products public/uploads/articles tmp
+
+    # Ask Phusion Passenger to reload the application after deployment.
+    - /usr/bin/env touch tmp/restart.txt
