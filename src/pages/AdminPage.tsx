@@ -42,6 +42,7 @@ function blankProduct(): Product {
     category: "",
     weight: "",
     image: "",
+    images: [],
     badge: undefined,
     rating: 0,
     description: "",
@@ -237,47 +238,80 @@ function ProductManager() {
   };
 
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+    const files = Array.from(event.target.files || []);
+    if (files.length === 0) return;
+    if (files.some((file) => !["image/jpeg", "image/png"].includes(file.type))) {
       setImageError("Vui lòng chọn file JPG hoặc PNG.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setImageError("Ảnh không được lớn hơn 5MB.");
+    if (files.some((file) => file.size > 5 * 1024 * 1024)) {
+      setImageError("Mỗi ảnh không được lớn hơn 5MB.");
       return;
     }
-    setImageError("Đang tải ảnh lên...");
+    setImageError(`Đang tải ${files.length} ảnh lên...`);
 
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-      const response = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const result = (await response.json()) as { url?: string; error?: string };
-      if (!response.ok || !result.url) {
-        throw new Error(result.error || "Không thể tải ảnh lên.");
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append("image", file);
+        const response = await fetch("/api/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const result = (await response.json()) as {
+          url?: string;
+          error?: string;
+        };
+        if (!response.ok || !result.url) {
+          throw new Error(result.error || `Không thể tải ảnh ${file.name}.`);
+        }
+        uploadedUrls.push(result.url);
       }
-      setDraft((current) => ({ ...current, image: result.url! }));
+
+      setDraft((current) => {
+        const images = [...new Set([...current.images, ...uploadedUrls])];
+        return { ...current, image: images[0] || "", images };
+      });
       setImageError("");
+      event.target.value = "";
     } catch (error) {
       setImageError(error instanceof Error ? error.message : "Không thể tải ảnh lên.");
     }
+  };
+
+  const setPrimaryImage = (image: string) => {
+    setDraft((current) => ({
+      ...current,
+      image,
+      images: [image, ...current.images.filter((item) => item !== image)],
+    }));
+  };
+
+  const removeProductImage = (image: string) => {
+    setDraft((current) => {
+      const images = current.images.filter((item) => item !== image);
+      return { ...current, image: images[0] || "", images };
+    });
   };
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!draft.name.trim() || !draft.price || !draft.weight.trim() || !draft.category) return;
 
+    const fallbackImage =
+      "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=600&h=600&fit=crop&auto=format&q=80";
+    const images = draft.images.length
+      ? draft.images
+      : [draft.image.trim() || fallbackImage];
     const next = {
       ...draft,
       id: draft.id.trim() || `${draft.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}`,
       name: draft.name.trim(),
       badge: draft.badge?.trim() || undefined,
       originalPrice: draft.originalPrice || undefined,
-      image: draft.image.trim() || "https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=600&h=600&fit=crop&auto=format&q=80",
+      image: images[0],
+      images,
       details: draft.details.map((detail) => detail.trim()).filter(Boolean),
       rating: Math.max(0, Math.min(5, draft.rating)),
     };
@@ -379,12 +413,15 @@ function ProductManager() {
                 <input type="number" min="0" max="5" step="0.1" className={`${inputClass} !w-16 px-2 text-center`} value={draft.rating} onChange={(e) => setDraft({ ...draft, rating: Math.max(0, Math.min(5, Number(e.target.value))) })} aria-label="Điểm đánh giá từ 0 đến 5" />
               </div>
             </Field>
-            <Field label="Ảnh sản phẩm (URL)"><input className={inputClass} value={draft.image.startsWith("data:") ? "" : draft.image} onChange={(e) => setDraft({ ...draft, image: e.target.value })} placeholder="https://..." /></Field>
-            <Field label="Hoặc tải ảnh JPG/PNG">
-              <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={handleImageUpload} className="block w-full rounded-xl border px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--secondary)] file:px-3 file:py-2 file:text-xs file:font-semibold" />
+            <Field label="Ảnh chính (URL)"><input className={inputClass} value={draft.image.startsWith("data:") ? "" : draft.image} onChange={(e) => {
+              const image = e.target.value;
+              setDraft({ ...draft, image, images: image ? [image, ...draft.images.filter((item) => item !== draft.image && item !== image)] : draft.images.filter((item) => item !== draft.image) });
+            }} placeholder="https://..." /></Field>
+            <Field label="Tải nhiều ảnh JPG/PNG">
+              <input multiple type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={handleImageUpload} className="block w-full rounded-xl border px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--secondary)] file:px-3 file:py-2 file:text-xs file:font-semibold" />
               {imageError && <p className="mt-1 text-xs" style={{ color: "#b42318" }}>{imageError}</p>}
-              {draft.image && <img src={draft.image} alt="Xem trước ảnh sản phẩm" className="mt-3 h-24 w-24 rounded-xl object-cover" />}
             </Field>
+            {draft.images.length > 0 && <div className="md:col-span-2"><p className={labelClass}>Danh sách ảnh ({draft.images.length})</p><div className="flex flex-wrap gap-3">{draft.images.map((image, index) => <div key={image} className="relative w-28 overflow-hidden rounded-xl border" style={{ borderColor: index === 0 ? "var(--primary)" : "var(--border)", background: "var(--card)" }}><img src={image} alt={`Ảnh sản phẩm ${index + 1}`} className="h-24 w-full object-cover" /><button type="button" onClick={() => removeProductImage(image)} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold" style={{ background: "rgba(255,255,255,0.92)", color: "#b42318" }} aria-label={`Xóa ảnh ${index + 1}`}>×</button>{index === 0 ? <p className="py-1.5 text-center text-[10px] font-semibold" style={{ color: "var(--primary)" }}>Ảnh chính</p> : <button type="button" onClick={() => setPrimaryImage(image)} className="w-full py-1.5 text-[10px] font-semibold" style={{ color: "var(--primary)" }}>Đặt làm ảnh chính</button>}</div>)}</div></div>}
             <Field label="Mô tả"><textarea className={`${inputClass} min-h-24`} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></Field>
             <Field label="Thông tin chi tiết (mỗi dòng một mục)"><textarea className={`${inputClass} min-h-24`} value={draft.details.join("\n")} onChange={(e) => setDraft({ ...draft, details: e.target.value.split("\n") })} placeholder="Xuất xứ: ...\nNhiệt độ pha: ..." /></Field>
           </div>

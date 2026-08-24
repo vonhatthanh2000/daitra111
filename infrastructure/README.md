@@ -32,6 +32,7 @@ in this order:
 2. `postgres/migrations/002_seed_catalog.sql`
 3. `postgres/migrations/003_update_default_categories.sql`
 4. `postgres/migrations/004_add_product_display_order.sql`
+5. `postgres/migrations/005_add_product_images.sql`
 
 Run the catalog seed only once: it inserts the initial categories and products
 and will conflict with an already-seeded catalog if run again.
@@ -137,4 +138,12 @@ Then add the editable product display order:
 docker compose --env-file infrastructure/.env \
   -f infrastructure/docker-compose.yml exec -T mysql \
   sh -lc 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < /docker-entrypoint-initdb.d/006_add_product_display_order.sql'
+```
+
+Finally, add support for multiple product images:
+
+```bash
+docker compose --env-file infrastructure/.env \
+  -f infrastructure/docker-compose.yml exec -T mysql \
+  sh -lc 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < /docker-entrypoint-initdb.d/007_add_product_images.sql'
 ```

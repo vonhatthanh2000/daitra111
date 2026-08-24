@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../App";
 import { ProductCard } from "../components/ProductCard";
 import { formatVnd } from "../currency";
@@ -12,6 +12,13 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
   const { navigate, addToCart, products } = useApp();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const productImages = product.images?.length ? product.images : [product.image];
+  const activeImage = productImages[activeImageIndex] || productImages[0];
+
+  useEffect(() => {
+    setActiveImageIndex(0);
+  }, [product.id]);
 
   const related = products
     .filter(
@@ -39,6 +46,16 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
     setTimeout(() => setAdded(false), 1500);
   };
 
+  const showPreviousImage = () => {
+    setActiveImageIndex((current) =>
+      current === 0 ? productImages.length - 1 : current - 1,
+    );
+  };
+
+  const showNextImage = () => {
+    setActiveImageIndex((current) => (current + 1) % productImages.length);
+  };
+
   return (
     <div>
       {/* Breadcrumb */}
@@ -63,22 +80,84 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
       <section className="max-w-7xl mx-auto px-6 py-12">
         <div className="grid md:grid-cols-2 gap-14 items-start">
           {/* Image */}
-          <div
-            className="relative rounded-3xl overflow-hidden"
-            style={{ background: "var(--secondary)", aspectRatio: "1/1" }}
-          >
-            <img
-              src={product.image.replace("w=600&h=600", "w=900&h=900")}
-              alt={product.name}
-              className="w-full h-full object-cover"
-            />
-            {product.badge && (
-              <span
-                className="absolute top-5 left-5 text-sm font-semibold px-4 py-1.5 rounded-full"
-                style={{ background: "var(--primary)", color: "#fff" }}
-              >
-                {product.badge}
-              </span>
+          <div className="min-w-0">
+            <div
+              className="group relative overflow-hidden rounded-3xl"
+              style={{ background: "var(--secondary)", aspectRatio: "1/1" }}
+            >
+              <img
+                src={activeImage.replace(
+                  "w=600&h=600",
+                  "w=900&h=900",
+                )}
+                alt={`${product.name} - ảnh ${activeImageIndex + 1}`}
+                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+              />
+              {product.badge && (
+                <span
+                  className="absolute left-5 top-5 rounded-full px-4 py-1.5 text-sm font-semibold"
+                  style={{ background: "var(--primary)", color: "#fff" }}
+                >
+                  {product.badge}
+                </span>
+              )}
+              {productImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={showPreviousImage}
+                    className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-2xl shadow-lg transition-transform hover:scale-105"
+                    style={{
+                      background: "rgba(255,255,255,0.94)",
+                      color: "var(--primary)",
+                    }}
+                    aria-label="Xem ảnh trước"
+                  >
+                    &lt;
+                  </button>
+                  <button
+                    type="button"
+                    onClick={showNextImage}
+                    className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-2xl shadow-lg transition-transform hover:scale-105"
+                    style={{
+                      background: "rgba(255,255,255,0.94)",
+                      color: "var(--primary)",
+                    }}
+                    aria-label="Xem ảnh tiếp theo"
+                  >
+                    &gt;
+                  </button>
+                  <span className="absolute bottom-4 right-4 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-white">
+                    {activeImageIndex + 1} / {productImages.length}
+                  </span>
+                </>
+              )}
+            </div>
+            {productImages.length > 1 && (
+              <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
+                {productImages.map((image, index) => (
+                  <button
+                    key={`${image}-${index}`}
+                    type="button"
+                    onClick={() => setActiveImageIndex(index)}
+                    className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-opacity hover:opacity-90"
+                    style={{
+                      borderColor:
+                        activeImageIndex === index
+                          ? "var(--primary)"
+                          : "transparent",
+                    }}
+                    aria-label={`Xem ảnh ${index + 1}`}
+                    aria-current={activeImageIndex === index ? "true" : undefined}
+                  >
+                    <img
+                      src={image}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 

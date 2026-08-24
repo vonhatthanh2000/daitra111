@@ -169,6 +169,11 @@ function parseDetails(value) {
 }
 
 function mapProduct(row) {
+  const storedImages = parseDetails(row.image_urls)
+    .map((image) => String(image).trim())
+    .filter(Boolean);
+  const images = storedImages.length > 0 ? storedImages : [row.image_url];
+
   return {
     id: row.id,
     displayOrder: Number(row.display_order),
@@ -179,7 +184,8 @@ function mapProduct(row) {
       row.original_price == null ? undefined : Number(row.original_price),
     category: row.category_name,
     weight: row.weight,
-    image: row.image_url,
+    image: images[0],
+    images,
     badge: row.badge || undefined,
     rating: Number(row.rating),
     description: row.description,
@@ -252,6 +258,11 @@ async function resolveCategoryId(name, connection = pool) {
 }
 
 function validateProduct(body) {
+  const fallbackImage = String(body.image || "").trim();
+  const requestedImages = Array.isArray(body.images)
+    ? body.images.map((image) => String(image).trim()).filter(Boolean)
+    : [];
+  const images = [...new Set(requestedImages.length ? requestedImages : [fallbackImage])];
   const product = {
     id: String(body.id || "").trim(),
     displayOrder: Math.max(1, Math.trunc(Number(body.displayOrder) || 1)),
@@ -264,7 +275,8 @@ function validateProduct(body) {
         : Number(body.originalPrice),
     category: String(body.category || "").trim(),
     weight: String(body.weight || "").trim(),
-    image: String(body.image || "").trim(),
+    image: images[0] || "",
+    images,
     badge: String(body.badge || "").trim() || null,
     rating: Math.max(0, Math.min(5, Number(body.rating) || 0)),
     description: String(body.description || "").trim(),
@@ -304,8 +316,8 @@ app.post(
     await pool.execute(
       `INSERT INTO products (
         id, category_id, display_order, name, subtitle, price, original_price, weight,
-        image_url, badge, rating, description, details, is_featured, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
+        image_url, image_urls, badge, rating, description, details, is_featured, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
       [
         product.id,
         categoryId,
@@ -316,6 +328,7 @@ app.post(
         product.originalPrice,
         product.weight,
         product.image,
+        JSON.stringify(product.images),
         product.badge,
         product.rating,
         product.description,
@@ -335,7 +348,7 @@ app.put(
     const [result] = await pool.execute(
       `UPDATE products SET
         category_id = ?, display_order = ?, name = ?, subtitle = ?, price = ?, original_price = ?,
-        weight = ?, image_url = ?, badge = ?, rating = ?, description = ?,
+        weight = ?, image_url = ?, image_urls = ?, badge = ?, rating = ?, description = ?,
         details = ?, is_featured = ?, is_active = TRUE
       WHERE id = ?`,
       [
@@ -347,6 +360,7 @@ app.put(
         product.originalPrice,
         product.weight,
         product.image,
+        JSON.stringify(product.images),
         product.badge,
         product.rating,
         product.description,

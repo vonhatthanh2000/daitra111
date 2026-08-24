@@ -12,6 +12,9 @@ export const products: Product[] = [
     weight: "30g",
     image:
       "https://images.unsplash.com/photo-1565117661210-fd54898de423?w=600&h=600&fit=crop&auto=format&q=80",
+    images: [
+      "https://images.unsplash.com/photo-1565117661210-fd54898de423?w=600&h=600&fit=crop&auto=format&q=80",
+    ],
     badge: "Bán chạy nhất",
     rating: 4.9,
     description:
@@ -35,6 +38,9 @@ export const products: Product[] = [
     weight: "100g",
     image:
       "https://images.unsplash.com/photo-1566373049939-704ea187ef98?w=600&h=600&fit=crop&auto=format&q=80",
+    images: [
+      "https://images.unsplash.com/photo-1566373049939-704ea187ef98?w=600&h=600&fit=crop&auto=format&q=80",
+    ],
     badge: "Giá tốt",
     rating: 4.7,
     description:
@@ -58,6 +64,9 @@ export const products: Product[] = [
     weight: "50g",
     image:
       "https://images.unsplash.com/photo-1614740109275-69b54cd90983?w=600&h=600&fit=crop&auto=format&q=80",
+    images: [
+      "https://images.unsplash.com/photo-1614740109275-69b54cd90983?w=600&h=600&fit=crop&auto=format&q=80",
+    ],
     badge: "Cao cấp",
     rating: 4.8,
     description:
@@ -81,6 +90,9 @@ export const products: Product[] = [
     weight: "80g",
     image:
       "https://images.unsplash.com/photo-1611836579732-d4dd63dc5492?w=600&h=600&fit=crop&auto=format&q=80",
+    images: [
+      "https://images.unsplash.com/photo-1611836579732-d4dd63dc5492?w=600&h=600&fit=crop&auto=format&q=80",
+    ],
     rating: 4.6,
     description:
       "Tươi sáng, hương cỏ non với hậu vị sạch mát — Sencha được hấp sâu (fukamushi) để nước trà đầy hơn và ngọt hơn. Lựa chọn trà xanh hằng ngày cho người yêu sự tinh tế.",
@@ -103,6 +115,9 @@ export const products: Product[] = [
     weight: "80g",
     image:
       "https://images.unsplash.com/photo-1784751722785-5682fa3df84e?w=600&h=600&fit=crop&auto=format&q=80",
+    images: [
+      "https://images.unsplash.com/photo-1784751722785-5682fa3df84e?w=600&h=600&fit=crop&auto=format&q=80",
+    ],
     badge: "Được yêu thích",
     rating: 4.8,
     description:
@@ -126,6 +141,9 @@ export const products: Product[] = [
     weight: "70g",
     image:
       "https://images.unsplash.com/photo-1755685068178-4b57210ddcd4?w=600&h=600&fit=crop&auto=format&q=80",
+    images: [
+      "https://images.unsplash.com/photo-1755685068178-4b57210ddcd4?w=600&h=600&fit=crop&auto=format&q=80",
+    ],
     rating: 4.7,
     description:
       "Được rang ở nhiệt độ cao, Hojicha giảm phần lớn caffeine và có thêm hương rang, caramel đậm đà. Nước trà màu hổ phách, êm dịu, lý tưởng cho buổi tối hoặc ngày se lạnh.",
@@ -148,6 +166,9 @@ export const products: Product[] = [
     weight: "60g",
     image:
       "https://images.unsplash.com/photo-1624893464449-22a7e40de7c9?w=600&h=600&fit=crop&auto=format&q=80",
+    images: [
+      "https://images.unsplash.com/photo-1624893464449-22a7e40de7c9?w=600&h=600&fit=crop&auto=format&q=80",
+    ],
     rating: 4.9,
     description:
       "Những lá trà xanh non được cuộn tay thành viên nhỏ và ướp cùng hoa nhài tươi qua nhiều chu kỳ. Mỗi viên bung nở thành nước trà sáng trong, hương hoa và vị ngọt nhẹ.",
@@ -170,6 +191,9 @@ export const products: Product[] = [
     weight: "50g",
     image:
       "https://images.unsplash.com/photo-1704079698754-5e621edb610b?w=600&h=600&fit=crop&auto=format&q=80",
+    images: [
+      "https://images.unsplash.com/photo-1704079698754-5e621edb610b?w=600&h=600&fit=crop&auto=format&q=80",
+    ],
     badge: "Giới hạn",
     rating: 4.8,
     description:

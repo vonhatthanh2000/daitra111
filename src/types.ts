@@ -10,6 +10,7 @@ export interface Product {
   category: Category;
   weight: string;
   image: string;
+  images: string[];
   badge?: string;
   rating: number;
   description: string;
