@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useApp } from '../App';
 import { formatVnd } from '../currency';
 import type { Product } from '../types';
@@ -8,15 +7,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { navigate, addToCart } = useApp();
-  const [adding, setAdding] = useState(false);
-
-  const handleAdd = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setAdding(true);
-    addToCart(product);
-    setTimeout(() => setAdding(false), 1000);
-  };
+  const { navigate } = useApp();
 
   const stars = Array.from({ length: 5 }, (_, i) => i < Math.floor(product.rating));
 
@@ -83,8 +74,8 @@ export function ProductCard({ product }: ProductCardProps) {
           </span>
         </div>
 
-        {/* Price + Add */}
-        <div className="flex items-center justify-between mt-auto pt-2">
+        {/* Price */}
+        <div className="mt-auto pt-2">
           <div>
             <span className="text-base font-bold" style={{ color: 'var(--primary)' }}>
               {formatVnd(product.price)}
@@ -98,17 +89,6 @@ export function ProductCard({ product }: ProductCardProps) {
               / {product.weight}
             </span>
           </div>
-          <button
-            onClick={handleAdd}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-200 hover:scale-105 active:scale-95"
-            style={{
-              background: adding ? 'var(--accent)' : 'var(--primary)',
-              color: '#fff',
-            }}
-            title="Thêm vào giỏ hàng"
-          >
-            {adding ? '✓' : '+'}
-          </button>
         </div>
       </div>
     </div>

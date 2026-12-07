@@ -18,11 +18,6 @@ export interface Product {
   isFeatured: boolean;
 }
 
-export interface CartItem {
-  product: Product;
-  quantity: number;
-}
-
 export type OrderStatus = "Mới" | "Đang xử lý" | "Đang giao" | "Hoàn tất" | "Đã hủy";
 export type PaymentStatus = "Đã thanh toán" | "Chưa thanh toán";
 
@@ -99,7 +94,6 @@ export type Page =
   | "home"
   | "about"
   | "contact"
-  | "cart"
   | "product"
   | "articles"
   | "article";
