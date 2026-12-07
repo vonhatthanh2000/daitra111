@@ -6,15 +6,13 @@ import {
   lazy,
   Suspense,
 } from "react";
-import type { CartItem, Page, Product } from "./types";
+import type { Page, Product } from "./types";
 import { api } from "./api";
 import { Navbar } from "./components/Navbar";
-import { CartSidebar } from "./components/CartSidebar";
 import { ContactBubble } from "./components/ContactBubble";
 import { HomePage } from "./pages/HomePage";
 import { AboutPage } from "./pages/AboutPage";
 import { ContactPage } from "./pages/ContactPage";
-import { CartPage } from "./pages/CartPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 
 const ArticlesPage = lazy(() =>
@@ -34,22 +32,12 @@ const AdminPage = lazy(() =>
 interface AppContextValue {
   currentPage: Page;
   navigate: (page: Page, target?: Product | string) => void;
-  cart: CartItem[];
-  addToCart: (product: Product, qty?: number) => void;
-  removeFromCart: (productId: string) => void;
-  updateQty: (productId: string, qty: number) => void;
-  clearCart: () => void;
-  cartOpen: boolean;
-  setCartOpen: (open: boolean) => void;
   selectedProduct: Product | null;
-  cartCount: number;
-  cartTotal: number;
   products: Product[];
   saveProducts: (products: Product[]) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
-const CART_STORAGE_KEY = "dai-tin-cart";
 
 type StorefrontRoute = {
   page: Page;
@@ -62,7 +50,6 @@ function getStorefrontRoute(): StorefrontRoute {
 
   if (path === "/ve-chung-toi") return { page: "about", productId: null, articleSlug: null };
   if (path === "/lien-he") return { page: "contact", productId: null, articleSlug: null };
-  if (path === "/gio-hang") return { page: "cart", productId: null, articleSlug: null };
   if (path === "/bai-viet-ve-tra") {
     return { page: "articles", productId: null, articleSlug: null };
   }
@@ -96,7 +83,6 @@ function getStorefrontPath(page: Page, target?: Product | string) {
     home: "/",
     about: "/ve-chung-toi",
     contact: "/lien-he",
-    cart: "/gio-hang",
     articles: "/bai-viet-ve-tra",
   };
 
@@ -107,17 +93,6 @@ function getStorefrontPath(page: Page, target?: Product | string) {
     return `/bai-viet-ve-tra/${encodeURIComponent(target)}`;
   }
   return paths[page] || "/";
-}
-
-function getStoredCart(): CartItem[] {
-  if (typeof window === "undefined") return [];
-
-  try {
-    const stored = window.localStorage.getItem(CART_STORAGE_KEY);
-    return stored ? (JSON.parse(stored) as CartItem[]) : [];
-  } catch {
-    return [];
-  }
 }
 
 export function useApp() {
@@ -135,8 +110,6 @@ export default function App() {
   const [selectedArticleSlug, setSelectedArticleSlug] = useState<string | null>(
     initialRoute.articleSlug,
   );
-  const [cart, setCart] = useState<CartItem[]>(getStoredCart);
-  const [cartOpen, setCartOpen] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoaded, setProductsLoaded] = useState(false);
 
@@ -168,7 +141,6 @@ export default function App() {
       page === "article" && typeof target === "string" ? target : null,
     );
     setCurrentPage(page);
-    setCartOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -178,7 +150,6 @@ export default function App() {
       setCurrentPage(route.page);
       setSelectedProductId(route.productId);
       setSelectedArticleSlug(route.articleSlug);
-      setCartOpen(false);
       window.scrollTo({ top: 0 });
     };
 
@@ -186,60 +157,13 @@ export default function App() {
     return () => window.removeEventListener("popstate", handleHistoryChange);
   }, []);
 
-  const addToCart = (product: Product, qty = 1) => {
-    setCart((prev) => {
-      const existing = prev.find((i) => i.product.id === product.id);
-      if (existing) {
-        return prev.map((i) =>
-          i.product.id === product.id
-            ? { ...i, quantity: i.quantity + qty }
-            : i,
-        );
-      }
-      return [...prev, { product, quantity: qty }];
-    });
-  };
-
-  const removeFromCart = (productId: string) => {
-    setCart((prev) => prev.filter((i) => i.product.id !== productId));
-  };
-
-  const updateQty = (productId: string, qty: number) => {
-    if (qty <= 0) return removeFromCart(productId);
-    setCart((prev) =>
-      prev.map((i) =>
-        i.product.id === productId ? { ...i, quantity: qty } : i,
-      ),
-    );
-  };
-
-  const clearCart = () => setCart([]);
-
-  useEffect(() => {
-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-  }, [cart]);
-
-  const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
-  const cartTotal = cart.reduce(
-    (sum, i) => sum + i.product.price * i.quantity,
-    0,
-  );
   const selectedProduct =
     products.find((product) => product.id === selectedProductId) || null;
 
   const value: AppContextValue = {
     currentPage,
     navigate,
-    cart,
-    addToCart,
-    removeFromCart,
-    updateQty,
-    clearCart,
-    cartOpen,
-    setCartOpen,
     selectedProduct,
-    cartCount,
-    cartTotal,
     products,
     saveProducts,
   };
@@ -263,7 +187,6 @@ export default function App() {
             {currentPage === "home" && <HomePage />}
             {currentPage === "about" && <AboutPage />}
             {currentPage === "contact" && <ContactPage />}
-            {currentPage === "cart" && <CartPage />}
             {currentPage === "articles" && (
               <Suspense fallback={<div className="py-20 text-center">Đang tải trang bài viết...</div>}>
                 <ArticlesPage />
@@ -300,7 +223,6 @@ export default function App() {
               </div>
             )}
           </main>
-          <CartSidebar />
           <ContactBubble />
         </div>
       )}

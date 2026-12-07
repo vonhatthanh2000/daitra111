@@ -9,9 +9,7 @@ interface ProductDetailPageProps {
 }
 
 export function ProductDetailPage({ product }: ProductDetailPageProps) {
-  const { navigate, addToCart, products } = useApp();
-  const [qty, setQty] = useState(1);
-  const [added, setAdded] = useState(false);
+  const { navigate, products } = useApp();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const productImages = product.images?.length ? product.images : [product.image];
   const activeImage = productImages[activeImageIndex] || productImages[0];
@@ -39,12 +37,6 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
             100,
         )
       : 0;
-
-  const handleAdd = () => {
-    addToCart(product, qty);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
-  };
 
   const showPreviousImage = () => {
     setActiveImageIndex((current) =>
@@ -279,45 +271,17 @@ export function ProductDetailPage({ product }: ProductDetailPageProps) {
               })}
             </div>
 
-            {/* Quantity + Add to cart */}
-            <div className="flex items-center gap-4">
-              <div
-                className="flex items-center gap-3 px-4 py-3 rounded-full"
-                style={{
-                  background: "var(--muted)",
-                  border: "1px solid var(--border)",
-                }}
-              >
-                <button
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="w-6 h-6 flex items-center justify-center font-bold text-sm transition-colors"
-                  style={{ color: "var(--primary)" }}
-                >
-                  −
-                </button>
-                <span className="text-sm font-semibold w-5 text-center">
-                  {qty}
-                </span>
-                <button
-                  onClick={() => setQty((q) => q + 1)}
-                  className="w-6 h-6 flex items-center justify-center font-bold text-sm transition-colors"
-                  style={{ color: "var(--primary)" }}
-                >
-                  +
-                </button>
-              </div>
-
-              <button
-                onClick={handleAdd}
-                className="flex-1 py-3.5 rounded-full font-medium text-sm transition-all hover:opacity-90 active:scale-95"
-                style={{
-                  background: added ? "var(--accent)" : "var(--primary)",
-                  color: added ? "var(--foreground)" : "#fff",
-                }}
-              >
-                {added ? "✓ Đã thêm vào giỏ" : "Thêm vào giỏ hàng"}
-              </button>
-            </div>
+            {/* Contact CTA */}
+            <button
+              onClick={() => navigate("contact")}
+              className="py-3.5 rounded-full font-medium text-sm transition-all hover:opacity-90 active:scale-95"
+              style={{
+                background: "var(--primary)",
+                color: "#fff",
+              }}
+            >
+              Liên hệ tư vấn & đặt hàng
+            </button>
 
             {/* Shopping benefits */}
             <div className="grid grid-cols-2 gap-3 pt-1">
